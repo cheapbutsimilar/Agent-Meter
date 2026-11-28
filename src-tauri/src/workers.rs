@@ -37,6 +37,13 @@ pub fn spawn_usage(app: AppHandle) {
                 now_ms(),
             );
             svc.load();
+            // Show what the last run saved right away. The first refresh can take a while
+            // (Antigravity's CLI alone up to 35 s), and until it is done the widget would
+            // have no agents at all. No alerts for these numbers: they are not new.
+            let cached = svc.snapshot(&app.state::<AppState>().settings(), now_ms());
+            if cached.providers.iter().any(|p| p.enabled && p.detected) {
+                publish(&app, cached);
+            }
             let mut force = false;
             loop {
                 let st = app.state::<AppState>();
@@ -75,8 +82,13 @@ pub fn spawn_usage(app: AppHandle) {
 }
 
 fn on_usage(app: &AppHandle, snap: Snapshot) {
-    let st = app.state::<AppState>();
     check_alerts(app, &snap);
+    publish(app, snap);
+}
+
+/// Hand a snapshot to the windows and the tray.
+fn publish(app: &AppHandle, snap: Snapshot) {
+    let st = app.state::<AppState>();
     let _ = app.emit("usage", &snap);
     *lock(&st.last_usage) = Some(snap);
     crate::menu::refresh_tray(app);

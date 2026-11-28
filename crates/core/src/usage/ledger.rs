@@ -225,12 +225,19 @@ impl Ledger {
         delta
     }
 
-    /// Weighted tokens recorded since the previous call (used for "tokens are flowing").
+    /// Whether an event is already recorded under this key.
+    pub fn contains(&self, provider: &str, key: &str) -> bool {
+        self.events
+            .get(provider)
+            .is_some_and(|m| m.contains_key(key))
+    }
+
     /// Time of the newest user event recorded for a provider.
     pub fn last_event(&self, provider: &str) -> Option<i64> {
         self.last_event_at.get(provider).copied().filter(|t| *t > 0)
     }
 
+    /// Weighted tokens recorded since the previous call (used for "tokens are flowing").
     pub fn take_pending(&mut self) -> BTreeMap<String, i64> {
         std::mem::take(&mut self.pending)
     }

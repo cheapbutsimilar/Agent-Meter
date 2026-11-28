@@ -29,6 +29,12 @@
     return short ? `↻${U.fmtShortLeft(left)}` : tr('w.resetIn', { t: U.fmtLeft(left) });
   }
 
+  /** An official-API reading this old is shown with its age (it is kept while new ones fail). */
+  const OLD_MS = 10 * 60 * 1000;
+  const isOld = (p, now) => p.source === 'api' && !!p.limitsAt && now - p.limitsAt > OLD_MS;
+  /** Qwen Code is installed but left no recordings lately: nothing to count yet. */
+  const qwenIdle = (p) => p.id === 'qwen' && !p.logFiles && !(p.tokens || {}).week;
+
   function forecastText(w, now) {
     if (!w.exhaustBeforeReset || !w.eta) return '';
     return tr('w.forecast', { t: U.fmtLeft(w.eta - now) });
@@ -47,8 +53,10 @@
       if (fc) lines.push(tr('w.tipForecast', { fc }));
       else if (w.ratePerHour) lines.push(tr('w.tipRate', { r: w.ratePerHour.toFixed(1) }));
     }
+    if (isOld(p, now)) lines.push(tr('ag.limitsAt', { t: U.relTime(p.limitsAt, now) }));
     const t = p.tokens || {};
     lines.push(tr('w.tipToday', { n: U.fmtNum(t.today), cost: U.fmtMoney(t.costToday) }));
+    if (qwenIdle(p)) lines.push(tr('qwen.recording'));
     if (p.apiError) lines.push(`! ${I18N.apiError(p.apiError)}`);
     return lines.join('\n');
   }
@@ -397,6 +405,8 @@
       if (p.plan) html += `<span class="plan">${esc(p.plan)}</span>`;
       html += `<span class="sp"></span>`;
       if (U.isActive(p, now)) html += `<span class="state live-t"><i class="live"></i>${esc(tr('w.working'))}</span>`;
+      // limits kept from an earlier reading (newer ones failed): say how old they are
+      else if (ws.length && isOld(p, now)) html += `<span class="state old" title="${esc(tr('w.limitsAt'))}">${esc(U.relTime(p.limitsAt, now))}</span>`;
       html += `</div>`;
       // during an encounter the 5% bubble keeps quiet: one quip, at the end
       const bubble = mine
@@ -425,7 +435,8 @@
         }
         if (meta.length) html += `<div class="meta">${meta.join('')}</div>`;
       }
-      if (!ws.length) html += `<div class="meta"><span>${esc(tr(p.id === 'qwen' ? 'w.localOnly' : 'w.noLimits'))}</span></div>`;
+      if (!ws.length && qwenIdle(p)) html += `<div class="meta"><span title="${esc(tr('qwen.recording'))}">${esc(tr('w.qwenIdle'))}</span></div>`;
+      else if (!ws.length) html += `<div class="meta"><span>${esc(tr(p.id === 'qwen' ? 'w.localOnly' : 'w.noLimits'))}</span></div>`;
       const stats = [];
       const counted = U.hasTokens(p.id);
       const week = isWeek(settings);

@@ -54,9 +54,15 @@
   const FABLE_IDS = ['7d_fable', '5h_fable'];
   /** Agents read with an API key from Settings (no CLI login to connect). */
   const KEYED = ['minimax', 'zai'];
+  /** Antigravity where its limits can't be collected (macOS, Linux): `{ login }`, else null. */
+  function agyElsewhere(p) {
+    const st = (S.setup || {}).antigravity;
+    return p.id === 'antigravity' && st && !st.supported ? st : null;
+  }
   /** Why an agent's card has no limit bars. */
   function noLimitsNote(p) {
     if (p.id === 'grok') return tr('ov.grokNote');
+    if (agyElsewhere(p)) return tr('ov.agyWinNote');
     if (p.id === 'antigravity' && !p.detected) return tr('ov.agyNote');
     if (p.id === 'codex') return tr('ov.codexNote');
     if (KEYED.includes(p.id)) return (cfgOf(p.id).apiKey || '').trim() ? tr('ov.waiting') : tr('ov.keyNote');
@@ -95,6 +101,9 @@
     if (!p.enabled) return `<span class="status"><i></i>${esc(tr('status.off'))}</span>`;
     if (U.isActive(p, now)) return `<span class="status live"><i></i>${esc(tr('status.working'))}</span>`;
     if (KEYED.includes(p.id) && !(cfgOf(p.id).apiKey || '').trim()) return `<span class="status"><i></i>${esc(tr('status.noKey'))}</span>`;
+    // not "not detected": the CLI may well be here, its limits just can't be read on this system
+    const agy = agyElsewhere(p);
+    if (agy) return `<span class="status"><i></i>${esc(tr(agy.login ? 'status.agyWinOnly' : 'ag.agy.winOnly'))}</span>`;
     if (!p.detected) return `<span class="status"><i></i>${esc(tr('status.notFound'))}</span>`;
     // Antigravity, MiniMax and Z.AI have no activity log, only their limit readings
     if (!U.hasTokens(p.id)) return `<span class="status"><i></i>${esc(p.limitsAt ? tr('ag.limitsAt', { t: U.relTime(p.limitsAt, now) }) : tr('ov.waiting'))}</span>`;

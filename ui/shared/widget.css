@@ -329,8 +329,12 @@
   box-shadow: 0 6px 20px var(--shadow, rgba(0, 0, 0, 0.35));
 }
 
-.w.floating .upd.stale {
+.w.floating .upd.stale,
+.w.floating .state.old {
   color: var(--warn-text, #ffb08a);
+}
+.w.floating .state.old {
+  font-weight: 500;
 }
 
 /* Korean-only meme bubble (render.js meme()): nearly-out / out-of-limit quip.

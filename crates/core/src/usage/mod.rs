@@ -112,7 +112,7 @@ impl UsageService {
             Box::new(grok::Grok),
             Box::new(minimax::MiniMax),
             Box::new(zai::Zai),
-            Box::new(qwen::Qwen),
+            Box::new(qwen::Qwen::default()),
         ];
         let states = providers
             .iter()
@@ -291,7 +291,8 @@ impl UsageService {
                 let detected = !windows.is_empty()
                     || st.log_files > 0
                     || tokens.week > 0
-                    || st.exe_path.is_some();
+                    || st.exe_path.is_some()
+                    || st.installed;
                 ProviderSnapshot {
                     id: id.to_string(),
                     name: p.name().to_string(),
@@ -354,6 +355,14 @@ impl UsageService {
         out.push_str(&rows.join("\n"));
         out.push('\n');
         out
+    }
+
+    /// Test / debug access: swap in a provider with the same id (Antigravity with a scripted
+    /// CLI, so its polling can be tested on any platform).
+    pub fn replace_provider(&mut self, provider: Box<dyn Provider>) {
+        if let Some(p) = self.providers.iter_mut().find(|p| p.id() == provider.id()) {
+            *p = provider;
+        }
     }
 
     /// Test / debug access.

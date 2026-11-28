@@ -118,6 +118,10 @@ pub struct ProviderState {
     /// The agent's executable in use, when we run it (Antigravity's agy.exe).
     #[serde(default)]
     pub exe_path: Option<String>,
+    /// The agent is on this computer (its home folder or its command), whether or not it has
+    /// left anything to count lately (Qwen).
+    #[serde(default)]
+    pub installed: bool,
 }
 
 impl ProviderState {

@@ -160,7 +160,7 @@ already saved**.
 | **Grok** | `~/.grok/**/*.jsonl` | No official API: estimated from a token budget, or a [custom command](#custom-command) | |
 | **MiniMax** (M Plan / Token Plan) | none (used through other tools) | `www.minimax.io/v1/token_plan/remains` (China: `api.minimaxi.com`): 5-hour and weekly limits of the `general` bucket, from the `*_remaining_percent` fields | API key in Agents → MiniMax (Global / China) |
 | **Z.AI** (GLM Coding Plan) | none (used through other tools) | `api.z.ai/api/monitor/usage/quota/limit` (China: `open.bigmodel.cn`): 5-hour and weekly token limits, monthly web search / reader as a minor window | API key in Agents → Z.AI (Global / China) |
-| **Qwen Code** | `~/.qwen/projects/*/chats/*.jsonl` (+ `chats/archive/`, `QWEN_HOME`) | **No % limit API: local token and cost tracking only.** Needs chat recording on (`general.chatRecording` or `--chat-recording`) | |
+| **Qwen Code** | `~/.qwen/projects/*/chats/*.jsonl` (+ `chats/archive/`; up to 0.3: `~/.qwen/tmp/*/chats/session-*.json`; `QWEN_HOME`, `QWEN_RUNTIME_DIR`) | **No % limit API: local token and cost tracking only.** Chat recording is on unless you turned it off (`general.chatRecording` or `--chat-recording`). Shown as soon as Qwen Code is installed, even before anything is recorded | |
 
 - Only **new lines** are read. Sessions that were resumed (and copy earlier messages) and duplicate events are
   filtered out.
@@ -173,7 +173,8 @@ already saved**.
   Dashboard → Agents → Antigravity CLI runs the official installer and opens the first-run login. If it lives
   somewhere else, pick it with **Browse…**. AgentMeter runs only an `agy.exe` with a valid Google LLC signature,
   in an isolated temporary profile with every tool denied and no prompt sent, and keeps only the quota numbers and
-  plan. It checks at most every 3 minutes and hides readings older than 15 minutes. Antigravity writes no token
+  plan. It checks at most every 3 minutes; while a check fails, the last reading stays up with the time it was read
+  (up to 6 hours, never past its reset). Antigravity writes no token
   logs, so it has limits but no token counts or costs. See [docs/antigravity-native.md](docs/antigravity-native.md).
 - The usage APIs are undocumented internal endpoints and may change. If they fail, log-based tracking keeps
   working, and AgentMeter backs off when a server answers *too many requests* (429).

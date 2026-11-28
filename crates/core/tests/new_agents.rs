@@ -2,7 +2,9 @@
 
 use agentmeter_core::settings::Settings;
 use agentmeter_core::time::{now_ms, DAY, HOUR, MIN};
-use agentmeter_core::usage::{minimax, zai, Env, Http, HttpResponse, UsageService, UsageWindow};
+use agentmeter_core::usage::{
+    minimax, zai, Env, Http, HttpResponse, ProviderSnapshot, UsageService, UsageWindow,
+};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::fs;
@@ -487,6 +489,203 @@ fn qwen_uses_the_configured_folder_and_default_home() {
         .unwrap();
     assert_eq!(p.log_files, 0);
     assert!(!p.detected);
+}
+
+fn qwen_of(svc: &UsageService, s: &Settings, now: i64) -> ProviderSnapshot {
+    svc.snapshot(s, now)
+        .providers
+        .into_iter()
+        .find(|p| p.id == "qwen")
+        .unwrap()
+}
+
+/// One refresh of a fresh service over `home`, Qwen only.
+fn qwen_scan(home: &Path, vars: &[(&str, &str)], cfg: Value, now: i64) -> ProviderSnapshot {
+    let s = only("qwen", cfg);
+    let mut svc = UsageService::new(
+        None,
+        env(home, vars),
+        Box::new(agentmeter_core::usage::NoHttp),
+        now - 30 * DAY,
+    );
+    svc.refresh(&s, false, now);
+    qwen_of(&svc, &s, now)
+}
+
+#[test]
+fn qwen_is_recognised_without_recent_recordings() {
+    let now = now_ms();
+    let u = json!({ "promptTokenCount": 100, "candidatesTokenCount": 50 });
+
+    // used, but not in the last 8 days: the recording is older than the lookback window
+    let old = tempfile::tempdir().unwrap();
+    let rec = old.path().join(".qwen/projects/p/chats/a.jsonl");
+    write(
+        &rec,
+        &qwen_line("s", "1", now - 20 * DAY, "qwen3-coder-plus", u.clone()),
+    );
+    let long_ago = std::time::SystemTime::now() - std::time::Duration::from_secs(20 * 86_400);
+    fs::File::options()
+        .write(true)
+        .open(&rec)
+        .unwrap()
+        .set_modified(long_ago)
+        .unwrap();
+    let p = qwen_scan(old.path(), &[], json!({}), now);
+    assert_eq!((p.log_files, p.tokens.week), (0, 0));
+    assert!(p.detected, "installed, just not used lately");
+    assert!(p.windows.is_empty());
+
+    // chat recording turned off: only Qwen Code's own settings are there
+    let quiet = tempfile::tempdir().unwrap();
+    write(
+        &quiet.path().join(".qwen/settings.json"),
+        r#"{ "general": { "chatRecording": false } }"#,
+    );
+    let p = qwen_scan(quiet.path(), &[], json!({}), now);
+    assert_eq!((p.log_files, p.tokens.week), (0, 0));
+    assert!(p.detected);
+
+    // a home folder named by QWEN_HOME, or picked in Agents
+    let moved = tempfile::tempdir().unwrap();
+    let elsewhere = moved.path().join("qwen-data");
+    fs::create_dir_all(&elsewhere).unwrap();
+    let dir = elsewhere.to_str().unwrap();
+    assert!(qwen_scan(moved.path(), &[("QWEN_HOME", dir)], json!({}), now).detected);
+    assert!(qwen_scan(moved.path(), &[], json!({ "logPath": dir }), now).detected);
+    assert!(!qwen_scan(moved.path(), &[], json!({}), now).detected);
+
+    // installed with npm and never started: only the command exists
+    let fresh = tempfile::tempdir().unwrap();
+    let bin = fresh.path().join("npm-bin");
+    write(&bin.join("qwen.cmd"), "@echo off");
+    let path = std::env::join_paths([fresh.path().join("nothing"), bin]).unwrap();
+    let p = qwen_scan(
+        fresh.path(),
+        &[("PATH", path.to_str().unwrap())],
+        json!({}),
+        now,
+    );
+    assert!(p.detected);
+    assert!(!qwen_scan(fresh.path(), &[], json!({}), now).detected);
+}
+
+#[test]
+fn qwen_reads_projects_and_tmp_and_the_runtime_folder() {
+    let dir = tempfile::tempdir().unwrap();
+    let now = now_ms();
+    let ts = now - 5 * MIN;
+    let u = json!({ "promptTokenCount": 100, "candidatesTokenCount": 50 });
+    let qwen = dir.path().join(".qwen");
+    // Qwen Code 0.4+: projects/<project>/chats
+    write(
+        &qwen.join("projects/-home-me-shop/chats/s1.jsonl"),
+        &qwen_line("s1", "a1", ts, "qwen3-coder-plus", u.clone()),
+    );
+    // tmp/<project>/chats next to it, which a home with projects/ used to hide
+    write(
+        &qwen.join("tmp/0f3a9c/chats/s2.jsonl"),
+        &qwen_line("s2", "b1", ts, "qwen3-coder-plus", u.clone()),
+    );
+    // up to 0.3: one JSON document per session, tokens on its `qwen` messages
+    let stamp = chrono::DateTime::from_timestamp_millis(ts)
+        .unwrap()
+        .to_rfc3339();
+    let session = json!({
+        "sessionId": "0b1e7c52-aaaa", "projectHash": "0f3a9c", "startTime": stamp, "lastUpdated": stamp,
+        "messages": [
+            { "id": "m1", "timestamp": stamp, "type": "user", "content": "hi" },
+            { "id": "m2", "timestamp": stamp, "type": "qwen", "content": "ok", "model": "qwen3-coder-plus",
+              "tokens": { "input": 1000, "output": 200, "cached": 400, "thoughts": 100, "tool": 0, "total": 1300 } }
+        ]
+    });
+    write(
+        &qwen.join("tmp/0f3a9c/chats/session-2026-11-20T10-00-0b1e7c52.json"),
+        &session.to_string(),
+    );
+    // other things Qwen Code keeps in tmp/ are not recordings
+    write(
+        &qwen.join("tmp/0f3a9c/tool-results/out.jsonl"),
+        &qwen_line("s9", "z9", ts, "qwen3-coder-plus", u.clone()),
+    );
+    let p = qwen_scan(dir.path(), &[], json!({}), now);
+    assert_eq!(p.log_files, 3, "projects/, tmp/ and the session document");
+    // 150 + 150 + (600 input + 300 output + 400 cached × 0.1)
+    assert_eq!(p.tokens.today, 150 + 150 + 940);
+
+    // the same files reached through two homes (a picked `…/projects` inside ~/.qwen)
+    let inner = qwen.join("projects");
+    let p = qwen_scan(
+        dir.path(),
+        &[],
+        json!({ "logPath": inner.to_str().unwrap() }),
+        now,
+    );
+    assert_eq!(p.log_files, 3, "each file once");
+    assert_eq!(p.tokens.today, 150 + 150 + 940);
+
+    // session data moved out of the home folder: QWEN_RUNTIME_DIR…
+    let runtime = dir.path().join("runtime");
+    write(
+        &runtime.join("projects/-srv-app/chats/s3.jsonl"),
+        &qwen_line("s3", "c1", ts, "qwen3-coder-plus", u.clone()),
+    );
+    let vars = [("QWEN_RUNTIME_DIR", runtime.to_str().unwrap())];
+    let p = qwen_scan(dir.path(), &vars, json!({}), now);
+    assert_eq!(p.log_files, 4);
+    assert_eq!(p.tokens.today, 3 * 150 + 940);
+    // …or advanced.runtimeOutputDir in Qwen Code's settings
+    write(
+        &qwen.join("settings.json"),
+        &json!({ "advanced": { "runtimeOutputDir": runtime.to_str().unwrap() } }).to_string(),
+    );
+    let p = qwen_scan(dir.path(), &[], json!({}), now);
+    assert_eq!(p.log_files, 4);
+    assert_eq!(p.tokens.today, 3 * 150 + 940);
+}
+
+#[test]
+fn qwen_counts_a_turn_once_across_archive_and_forks() {
+    let dir = tempfile::tempdir().unwrap();
+    let now = now_ms();
+    let ts = now - 5 * MIN;
+    let stamp = chrono::DateTime::from_timestamp_millis(ts)
+        .unwrap()
+        .to_rfc3339();
+    let u = json!({ "promptTokenCount": 100, "candidatesTokenCount": 50 });
+    let chats = dir.path().join(".qwen/projects/p/chats");
+    // a turn without a uuid, its usage only inside `message`
+    let bare = json!({
+        "sessionId": "s1", "timestamp": stamp, "type": "assistant", "cwd": "/home/me/p",
+        "message": { "role": "model", "model": "qwen3-coder-plus", "usageMetadata": u }
+    })
+    .to_string()
+        + "\n";
+    let user = json!({ "sessionId": "s1", "type": "user", "timestamp": stamp, "message": { "parts": [{ "text": "hi" }] } }).to_string() + "\n";
+    // live: after the user's line; archived copy: rewritten without it, so at another offset
+    write(&chats.join("s1.jsonl"), &(user + &bare));
+    write(&chats.join("archive/s1.jsonl"), &bare);
+    let p = qwen_scan(dir.path(), &[], json!({}), now);
+    assert_eq!(p.log_files, 2);
+    assert_eq!(p.tokens.today, 150, "the live file and its archive copy");
+    assert_eq!(p.tokens.models[0].name, "qwen3-coder-plus");
+
+    // forking a session copies its records into a new file: same uuid, new sessionId
+    let original = qwen_line("s2", "a1", ts, "qwen3-coder-plus", u.clone());
+    let mut copy: Value = serde_json::from_str(&original).unwrap();
+    copy["sessionId"] = json!("s3");
+    copy["forkedFrom"] = json!({ "sessionId": "s2", "messageUuid": "a1" });
+    let forked =
+        copy.to_string() + "\n" + &qwen_line("s3", "a2", ts, "qwen3-coder-plus", u.clone());
+    write(&chats.join("s2.jsonl"), &original);
+    write(&chats.join("s3.jsonl"), &forked);
+    let p = qwen_scan(dir.path(), &[], json!({}), now);
+    assert_eq!(p.log_files, 4);
+    assert_eq!(
+        p.tokens.today,
+        3 * 150,
+        "s1, a1 once, and the fork's own a2"
+    );
 }
 
 #[test]
