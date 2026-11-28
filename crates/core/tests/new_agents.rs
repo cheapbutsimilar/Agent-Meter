@@ -689,6 +689,75 @@ fn qwen_counts_a_turn_once_across_archive_and_forks() {
 }
 
 #[test]
+fn qwen_turns_without_a_uuid_survive_an_upgrade_and_a_re_read() {
+    let dir = tempfile::tempdir().unwrap();
+    let cache = dir.path().join("usage-cache.json");
+    let now = now_ms();
+    let ts = now - 5 * MIN;
+    let stamp = chrono::DateTime::from_timestamp_millis(ts)
+        .unwrap()
+        .to_rfc3339();
+    let bare = json!({
+        "sessionId": "s1", "timestamp": stamp, "type": "assistant", "cwd": "/home/me/p",
+        "model": "qwen3-coder-plus",
+        "usageMetadata": { "promptTokenCount": 100, "candidatesTokenCount": 50 }
+    })
+    .to_string()
+        + "\n";
+    let user = json!({ "sessionId": "s1", "type": "user", "timestamp": stamp, "message": { "parts": [{ "text": "hi" }] } }).to_string() + "\n";
+    let chats = dir.path().join(".qwen/projects/p/chats");
+    let live = chats.join("s1.jsonl");
+    write(&live, &(user.clone() + &bare));
+
+    let s = only("qwen", json!({}));
+    let service = || {
+        UsageService::new(
+            Some(cache.clone()),
+            env(dir.path(), &[]),
+            Box::new(agentmeter_core::usage::NoHttp),
+            now - 30 * DAY,
+        )
+    };
+    let mut svc = service();
+    svc.refresh(&s, false, now);
+    assert_eq!(qwen_of(&svc, &s, now).tokens.today, 150);
+    svc.save(now, true);
+
+    // Make the cache what 0.2.37 left behind: the same event under its key of then,
+    // `time:prompt:output:offset` (the line sits after the user's line).
+    let mut saved: Value = serde_json::from_slice(&fs::read(&cache).unwrap()).unwrap();
+    let events = saved["ledger"]["events"]["qwen"].as_array_mut().unwrap();
+    assert_eq!(events.len(), 1);
+    assert_eq!(events[0][0], json!(format!("s1:{ts}:100:50")));
+    events[0][0] = json!(format!("{ts}:100:50:{}", user.len()));
+    fs::write(&cache, saved.to_string()).unwrap();
+
+    // upgraded and restarted; nothing changed on disk yet
+    let mut svc = service();
+    svc.load();
+    svc.refresh(&s, false, now + MIN);
+    assert_eq!(qwen_of(&svc, &s, now + MIN).tokens.today, 150);
+
+    // the recording is cut down to that one line, so it is read again from the start
+    write(&live, &bare);
+    svc.refresh(&s, false, now + 2 * MIN);
+    assert_eq!(
+        qwen_of(&svc, &s, now + 2 * MIN).tokens.today,
+        150,
+        "the re-read line is the event the cache already has"
+    );
+
+    // and the session is archived: a new path, read from its start
+    fs::create_dir_all(chats.join("archive")).unwrap();
+    fs::rename(&live, chats.join("archive/s1.jsonl")).unwrap();
+    svc.refresh(&s, false, now + 3 * MIN);
+    let p = qwen_of(&svc, &s, now + 3 * MIN);
+    assert_eq!(p.tokens.today, 150, "the archived copy as well");
+    assert_eq!(p.tokens.today_detail.n, 1, "one event in the daily totals");
+    assert!((p.tokens.cost_today - (100.0 * 1.0 + 50.0 * 5.0) / 1e6).abs() < 1e-9);
+}
+
+#[test]
 fn old_settings_files_get_the_new_agents() {
     let s = Settings::from_value(Some(
         json!({ "v": 3, "providers": { "claude": { "enabled": true } } }),

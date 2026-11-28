@@ -232,6 +232,13 @@ impl Ledger {
             .is_some_and(|m| m.contains_key(key))
     }
 
+    /// The key of a recorded event that starts with `prefix` (the first in order, if several
+    /// do), for events whose key an earlier version built differently.
+    pub fn key_with_prefix(&self, provider: &str, prefix: &str) -> Option<String> {
+        let keys = self.events.get(provider)?.keys();
+        keys.filter(|k| k.starts_with(prefix)).min().cloned()
+    }
+
     /// Time of the newest user event recorded for a provider.
     pub fn last_event(&self, provider: &str) -> Option<i64> {
         self.last_event_at.get(provider).copied().filter(|t| *t > 0)

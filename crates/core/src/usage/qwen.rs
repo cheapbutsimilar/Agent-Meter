@@ -264,10 +264,22 @@ pub fn on_record(
         }
         // No uuid: the session, time and token counts identify the turn. Not the line's
         // offset, which differs between a live file and its rewritten archive copy.
-        None => match stamp {
-            Some(ts) => format!("{session}:{ts}:{prompt}:{output}"),
-            None => format!("{session}:{offset}:{prompt}:{output}"),
-        },
+        None => {
+            // An earlier version keyed these `time:prompt:output:offset` (the file's time for
+            // a record without one). Such an event keeps its key, or reading its line again
+            // (a file cut short, a session moved to the archive) would count it twice. With
+            // a timestamp any offset is the same turn; without one every line of the file
+            // shares the time, so only the same line is.
+            let old = format!("{}:{prompt}:{output}:", stamp.unwrap_or(mtime));
+            let known = match stamp {
+                Some(_) => ledger.key_with_prefix("qwen", &old),
+                None => Some(format!("{old}{offset}")).filter(|k| ledger.contains("qwen", k)),
+            };
+            known.unwrap_or_else(|| match stamp {
+                Some(ts) => format!("{session}:{ts}:{prompt}:{output}"),
+                None => format!("{session}:{offset}:{prompt}:{output}"),
+            })
+        }
     };
     let project = str_of(rec.get("cwd"))
         .and_then(project_name)
@@ -359,6 +371,59 @@ mod tests {
         on_record(&mut ledger, &turn("s1", "a2", ts), now, None, "s1", 0, now);
         assert!(ledger.contains("qwen", "a2"));
         assert_eq!(ledger.sum("qwen", 0, i64::MAX), 300);
+    }
+
+    #[test]
+    fn turns_without_a_uuid_recorded_by_an_earlier_version_are_not_counted_again() {
+        let now = parse_time(&json!("2026-11-28T12:00:00Z")).unwrap();
+        let at = now - 60 * MIN;
+        let (prompt, output) = (100.0, 50.0);
+        let t = Tokens {
+            input: prompt,
+            output,
+            cache_read: 0.0,
+            cache_write: 0.0,
+        };
+        let total = |l: &Ledger| l.sum("qwen", 0, i64::MAX);
+        let bare = |timestamp: Option<&str>| {
+            let mut rec = json!({
+                "sessionId": "s1", "type": "assistant", "model": "qwen3-coder-plus",
+                "usageMetadata": { "promptTokenCount": prompt, "candidatesTokenCount": output }
+            });
+            if let Some(ts) = timestamp {
+                rec["timestamp"] = json!(ts);
+            }
+            rec
+        };
+
+        // as 0.2.37 keyed it: time, token counts and the line's offset in the live file
+        let mut ledger = Ledger::new(8, 0);
+        let old = format!("{at}:{prompt}:{output}:412");
+        ledger.record("qwen", &old, at, t, Some("qwen3-coder-plus"), None, now);
+        assert_eq!(total(&ledger), 150);
+        let rec = bare(Some("2026-11-28T11:00:00Z"));
+        // the file was cut short and is read again from its start: same line, same offset
+        on_record(&mut ledger, &rec, now, None, "s1", 412, now);
+        assert_eq!(total(&ledger), 150);
+        // its session was archived: the copy holds the line at another offset
+        on_record(&mut ledger, &rec, now, None, "s1", 0, now);
+        assert_eq!(total(&ledger), 150);
+        assert!(ledger.contains("qwen", &old), "the event it already had");
+        // another turn of the session is a new event, under the new key
+        let later = bare(Some("2026-11-28T11:05:00Z"));
+        on_record(&mut ledger, &later, now, None, "s1", 0, now);
+        on_record(&mut ledger, &later, now, None, "s1", 980, now);
+        assert_eq!(total(&ledger), 300);
+
+        // no timestamp either: 0.2.37 used the file's time, and only the same line (same
+        // offset) is the same turn, since every line of the file shares that time
+        let mut ledger = Ledger::new(8, 0);
+        let old = format!("{at}:{prompt}:{output}:412");
+        ledger.record("qwen", &old, at, t, Some("qwen3-coder-plus"), None, now);
+        on_record(&mut ledger, &bare(None), at, None, "s1", 412, now);
+        assert_eq!(total(&ledger), 150);
+        on_record(&mut ledger, &bare(None), at, None, "s1", 700, now);
+        assert_eq!(total(&ledger), 300, "another line with the same counts");
     }
 
     #[test]
