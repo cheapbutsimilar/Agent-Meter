@@ -142,13 +142,13 @@ AgentMeter のサーバーはありません。すべて**お使いのマシン�
 | **Grok** | `~/.grok/**/*.jsonl` | 公式 API なし：トークン予算からの推定、または[カスタムコマンド](#カスタムコマンド) | |
 | **MiniMax**（M Plan / Token Plan） | なし（他のツール経由で使用） | `www.minimax.io/v1/token_plan/remains`（中国：`api.minimaxi.com`）：`general` バケットの 5 時間・週間上限（`*_remaining_percent` 基準） | エージェント → MiniMax に API キーを入力（Global / China） |
 | **Z.AI**（GLM Coding Plan） | なし（他のツール経由で使用） | `api.z.ai/api/monitor/usage/quota/limit`（中国：`open.bigmodel.cn`）：5 時間・週間のトークン上限、月間の Web 検索・リーダーは補助ウィンドウ | エージェント → Z.AI に API キーを入力（Global / China） |
-| **Qwen Code** | `~/.qwen/projects/*/chats/*.jsonl`（`chats/archive/`、`QWEN_HOME` 対応） | **% 上限 API なし：ローカルのトークン・コスト追跡のみ。** チャット記録（`general.chatRecording` または `--chat-recording`）を有効にする必要があります | |
+| **Qwen Code** | `~/.qwen/projects/*/chats/*.jsonl`（`chats/archive/`、0.3 以前は `~/.qwen/tmp/*/chats/session-*.json`、`QWEN_HOME`・`QWEN_RUNTIME_DIR` 対応） | **% 上限 API なし：ローカルのトークン・コスト追跡のみ。** チャット記録（`general.chatRecording` または `--chat-recording`）は無効にしない限り保存されます。記録がまだなくても、Qwen Code がインストールされていればエージェントとして表示されます | |
 
 - 読み取るのは**新しい行**だけです。再開されたセッション（以前のメッセージをコピーするもの）や重複イベントは除外されます。
 - トークン数はキャッシュ読み取りを 10% として計算します（入力 + 出力 + キャッシュ書き込み + キャッシュ読み取り × 0.1）。
 - プロジェクトはログに記録された作業フォルダーごとにまとめられます。
 - `CLAUDE_CONFIG_DIR` と `CODEX_HOME` に対応しています。WSL で動くエージェントは、ダッシュボード → Agents → **Extra log folders** に `\\wsl.localhost\Ubuntu\home\<me>\.claude` のようなパスを追加してください。
-- **Antigravity CLI** は Gemini CLI とは別のエージェントです。AgentMeter は `agy.exe` を自動で探します（`where agy`、次に `%LOCALAPPDATA%\agy\bin` などの既定のインストール先）。インストールされていなければ、ダッシュボード → Agents → Antigravity CLI の **Connect** が公式インストーラーを実行し、初回ログインを開きます。別の場所にある場合は **Browse…** で選んでください。AgentMeter は有効な Google LLC の署名を持つ `agy.exe` だけを、すべてのツールを拒否しプロンプトを送らない隔離された一時プロファイルで実行し、クォータの数値とプランだけを保持します。確認は最大 3 分ごとで、15 分より古い値は非表示にします。Antigravity はトークンログを書かないため、上限はありますがトークン数やコストはありません。詳しくは [docs/antigravity-native.md](docs/antigravity-native.md) をご覧ください。
+- **Antigravity CLI** は Gemini CLI とは別のエージェントです。AgentMeter は `agy.exe` を自動で探します（`where agy`、次に `%LOCALAPPDATA%\agy\bin` などの既定のインストール先）。インストールされていなければ、ダッシュボード → Agents → Antigravity CLI の **Connect** が公式インストーラーを実行し、初回ログインを開きます。別の場所にある場合は **Browse…** で選んでください。AgentMeter は有効な Google LLC の署名を持つ `agy.exe` だけを、すべてのツールを拒否しプロンプトを送らない隔離された一時プロファイルで実行し、クォータの数値とプランだけを保持します。確認は最大 3 分ごとで、確認に失敗している間は最後の値を取得時刻とともに表示し続けます（最大 6 時間、リセット時刻まで）。Antigravity はトークンログを書かないため、上限はありますがトークン数やコストはありません。詳しくは [docs/antigravity-native.md](docs/antigravity-native.md) をご覧ください。
 - 使用量 API は非公開の内部エンドポイントのため、変更される可能性があります。失敗してもログベースの集計は動き続け、サーバーが *too many requests*（429）を返したときは間隔を空けます。
 
 ### プライバシー

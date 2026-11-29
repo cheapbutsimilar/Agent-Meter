@@ -136,7 +136,7 @@ AgentMeter는 서버가 없습니다. 모든 데이터는 **내 컴퓨터의 로
 | **Grok** | `~/.grok/**/*.jsonl` | 공식 API 없음 → 토큰 예산으로 추정 또는 [사용자 명령어](#사용자-명령어) | |
 | **MiniMax** (M Plan / Token Plan) | 없음 (다른 도구에서 사용) | `www.minimax.io/v1/token_plan/remains` (중국: `api.minimaxi.com`) — `general` 버킷의 5시간 · 주간 한도, `*_remaining_percent` 기준 | 에이전트 → MiniMax에 API 키 입력 (Global / China) |
 | **Z.AI** (GLM Coding Plan) | 없음 (다른 도구에서 사용) | `api.z.ai/api/monitor/usage/quota/limit` (중국: `open.bigmodel.cn`) — 5시간 · 주간 토큰 한도, 월간 웹검색 · 리더는 보조 한도 | 에이전트 → Z.AI에 API 키 입력 (Global / China) |
-| **Qwen Code** | `~/.qwen/projects/*/chats/*.jsonl` (+ `chats/archive/`, `QWEN_HOME`) | **% 한도 API 없음 — 로컬 토큰 · 비용 추적만.** chat recording(`general.chatRecording` 또는 `--chat-recording`)이 켜져 있어야 기록됩니다 | |
+| **Qwen Code** | `~/.qwen/projects/*/chats/*.jsonl` (+ `chats/archive/`, 0.3 이하는 `~/.qwen/tmp/*/chats/session-*.json`, `QWEN_HOME` · `QWEN_RUNTIME_DIR`) | **% 한도 API 없음 — 로컬 토큰 · 비용 추적만.** chat recording(`general.chatRecording` 또는 `--chat-recording`)을 끄지 않았다면 기록됩니다. 기록이 아직 없어도 Qwen Code가 설치돼 있으면 에이전트로 보입니다 | |
 
 - 로그는 **새로 추가된 줄만** 읽고, 재개한 세션이 복사한 기록과 중복 이벤트는 걸러냅니다.
 - 토큰 수는 캐시 읽기를 10%로 환산한 값입니다 (입력 + 출력 + 캐시 쓰기 + 캐시 읽기 × 0.1).
@@ -145,7 +145,7 @@ AgentMeter는 서버가 없습니다. 모든 데이터는 **내 컴퓨터의 로
 - **Antigravity CLI**는 Gemini CLI와 별개인 독립 에이전트입니다. `agy.exe`는 직접 찾습니다 (`where agy`, 그다음 `%LOCALAPPDATA%\agy\bin` 같은 기본 설치 폴더).
   설치돼 있지 않으면 대시보드 → 에이전트 → Antigravity CLI의 **원클릭 연결**이 공식 설치 프로그램을 실행하고 첫 실행 로그인까지 열어 줍니다. 다른 곳에 있다면 **찾아보기…**로 고르면 됩니다.
   Google LLC 서명이 유효한 `agy.exe`만 실행하고, 격리된 임시 프로필에서 모든 도구를 막은 채 프롬프트 없이 띄워 한도 숫자와 요금제만 남깁니다.
-  최소 3분 간격으로 조회하고 15분이 지난 값은 숨깁니다. Antigravity는 토큰 로그를 남기지 않아서 한도만 보이고 토큰 · 비용은 없습니다.
+  최소 3분 간격으로 조회하고, 조회가 잠깐 안 되면 마지막 값을 읽은 시각과 함께 그대로 보여 줍니다(최대 6시간, 리셋 시각까지). Antigravity는 토큰 로그를 남기지 않아서 한도만 보이고 토큰 · 비용은 없습니다.
   자세한 내용은 [docs/antigravity-native.md](docs/antigravity-native.md)를 보세요.
 - 사용량 API는 공개 문서가 없는 내부 API라서 바뀔 수 있습니다. 실패해도 로그 기반 집계는 계속 동작하고, 요청이 많다는 응답(429)을 받으면 간격을 늘립니다.
 

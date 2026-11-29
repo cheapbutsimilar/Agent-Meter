@@ -11,8 +11,9 @@ Antigravity CLI is its own agent in AgentMeter (Dashboard → Agents → **Antig
    the default install folders: `%LOCALAPPDATA%\agy\bin` (the official install script),
    `%LOCALAPPDATA%\Antigravity\bin`, `%LOCALAPPDATA%\Antigravity`, `%LOCALAPPDATA%\Programs\agy\bin`,
    `%LOCALAPPDATA%\Microsoft\WinGet\Links` and `%USERPROFILE%\.local\bin`. The first file with a valid
-   Google LLC signature is used. While nothing is found it looks again every 10 minutes, and at once on a
-   manual refresh.
+   Google LLC signature is used. While nothing is found it looks again after 3 and 6 minutes, then every
+   10 minutes, and at once on a manual refresh. A path that was found is kept until its file is gone: a
+   failed collection or a search that comes up empty does not make the agent "not detected".
 2. **Not installed?** Press **Connect** (*원클릭 연결*). A terminal runs the official installer
    (`irm https://antigravity.google/cli/install.ps1 | iex`) and then `agy`, so you can log in and finish the
    first-run setup. AgentMeter notices when `~/.gemini/antigravity-cli/cache/onboarding.json` reports the setup
@@ -27,9 +28,17 @@ Settings from earlier versions, where the path was entered under Gemini, move to
 their own, and Gemini goes back to showing Gemini CLI.
 
 Collection runs on AgentMeter's usage worker (up to 35 seconds per attempt).
-Successful collections are at least three minutes apart. Failures back off up
-to 30 minutes. Quotas expire after 15 minutes or their reset time; unavailable
-quotas are not represented by estimated token budgets.
+Successful collections are at least three minutes apart. After a failure the
+wait doubles (6 minutes) up to 10 minutes; a manual refresh retries at once
+(at most once a minute).
+
+While collections fail, the last good reading stays on screen instead of
+disappearing: for up to 6 hours, and never past a quota's own reset time (a
+quota past its reset is dropped, not shown as 0%). It is not marked "reset":
+the widget and the dashboard show when it was read ("12 min ago", highlighted
+once it is older than 10 minutes) next to the error. The reading and the
+agy.exe path are in the usage cache, so they also survive a restart.
+Unavailable quotas are not represented by estimated token budgets.
 
 ## Implementation and privacy
 

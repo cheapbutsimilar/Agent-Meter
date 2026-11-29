@@ -8,7 +8,6 @@ use std::path::{Path, PathBuf};
 #[cfg(target_os = "windows")]
 mod windows;
 
-pub const MAX_AGE_MS: i64 = 15 * 60 * 1000;
 pub const MAX_PAYLOAD: u64 = 256 * 1024;
 const CAPTURE_FLAG: &str = "--antigravity-capture";
 

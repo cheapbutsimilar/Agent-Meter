@@ -142,13 +142,13 @@ AgentMeter 没有服务器。所有数据都读取自**你本机上的日志文�
 | **Grok** | `~/.grok/**/*.jsonl` | 没有官方 API：根据 token 预算估算，或使用[自定义命令](#自定义命令) | |
 | **MiniMax**（M Plan / Token Plan） | 无（通过其他工具使用） | `www.minimax.io/v1/token_plan/remains`（中国：`api.minimaxi.com`）：`general` 桶的 5 小时和每周额度（以 `*_remaining_percent` 为准） | 在代理 → MiniMax 中输入 API 密钥（Global / China） |
 | **Z.AI**（GLM Coding Plan） | 无（通过其他工具使用） | `api.z.ai/api/monitor/usage/quota/limit`（中国：`open.bigmodel.cn`）：5 小时和每周 token 额度，每月网页搜索 / 阅读器作为次要额度 | 在代理 → Z.AI 中输入 API 密钥（Global / China） |
-| **Qwen Code** | `~/.qwen/projects/*/chats/*.jsonl`（含 `chats/archive/`，支持 `QWEN_HOME`） | **没有 % 额度 API：仅追踪本地 token 和成本。** 需要开启聊天记录（`general.chatRecording` 或 `--chat-recording`） | |
+| **Qwen Code** | `~/.qwen/projects/*/chats/*.jsonl`（含 `chats/archive/`；0.3 及更早版本为 `~/.qwen/tmp/*/chats/session-*.json`；支持 `QWEN_HOME`、`QWEN_RUNTIME_DIR`） | **没有 % 额度 API：仅追踪本地 token 和成本。** 只要没有关闭聊天记录（`general.chatRecording` 或 `--chat-recording`）就会记录。即使还没有记录，只要安装了 Qwen Code 就会显示为代理 | |
 
 - 只读取**新增的行**。恢复的会话（会复制之前的消息）和重复事件都会被过滤。
 - Token 数按缓存读取计 10% 统计（输入 + 输出 + 缓存写入 + 缓存读取 × 0.1）。
 - 项目按日志中记录的工作目录分组。
 - 支持 `CLAUDE_CONFIG_DIR` 和 `CODEX_HOME`。对于在 WSL 中运行的代理，请在仪表板 → Agents → **Extra log folders** 中添加类似 `\\wsl.localhost\Ubuntu\home\<me>\.claude` 的路径。
-- **Antigravity CLI** 是独立于 Gemini CLI 的另一个代理。AgentMeter 会自行查找 `agy.exe`（先 `where agy`，再查找 `%LOCALAPPDATA%\agy\bin` 等默认安装目录）。如果尚未安装，仪表板 → Agents → Antigravity CLI 中的 **Connect** 会运行官方安装程序并打开首次登录。如果安装在其他位置，可用 **Browse…** 选择。AgentMeter 只运行带有有效 Google LLC 签名的 `agy.exe`，并在拒绝所有工具、不发送任何提示词的隔离临时配置中运行，只保留配额数字和套餐信息。最多每 3 分钟检查一次，超过 15 分钟的数据会被隐藏。Antigravity 不写 token 日志，因此只有额度，没有 token 数和成本。详见 [docs/antigravity-native.md](docs/antigravity-native.md)。
+- **Antigravity CLI** 是独立于 Gemini CLI 的另一个代理。AgentMeter 会自行查找 `agy.exe`（先 `where agy`，再查找 `%LOCALAPPDATA%\agy\bin` 等默认安装目录）。如果尚未安装，仪表板 → Agents → Antigravity CLI 中的 **Connect** 会运行官方安装程序并打开首次登录。如果安装在其他位置，可用 **Browse…** 选择。AgentMeter 只运行带有有效 Google LLC 签名的 `agy.exe`，并在拒绝所有工具、不发送任何提示词的隔离临时配置中运行，只保留配额数字和套餐信息。最多每 3 分钟检查一次；检查失败期间会继续显示上一次的数值及其读取时间（最长 6 小时，且不超过重置时间）。Antigravity 不写 token 日志，因此只有额度，没有 token 数和成本。详见 [docs/antigravity-native.md](docs/antigravity-native.md)。
 - 这些用量 API 是未公开的内部接口，可能会变化。即使调用失败，基于日志的统计仍会继续工作；当服务器返回 *too many requests*（429）时，AgentMeter 会自动降低频率。
 
 ### 隐私
