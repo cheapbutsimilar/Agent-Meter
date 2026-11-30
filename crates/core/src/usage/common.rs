@@ -170,6 +170,10 @@ pub struct ProviderState {
     /// Recent `(ts, total)` balance readings per currency, for the spend estimate.
     #[serde(default)]
     pub balance_samples: BTreeMap<String, Vec<(i64, f64)>>,
+    /// Which API key `balance` and `balance_samples` belong to: a short SHA-256 fingerprint
+    /// (never the key). Another key means another account, so the readings start over.
+    #[serde(default)]
+    pub balance_key: Option<String>,
 }
 
 impl ProviderState {

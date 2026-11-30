@@ -328,10 +328,17 @@ impl UsageService {
                     tokens,
                     history: self.ledger.history(id, 30, now),
                     detected,
+                    // only readings taken with the key set now (a new key shows nothing until
+                    // it has been asked with, rather than the previous account's balance)
                     balance: st
                         .balance
                         .clone()
-                        .filter(|_| cfg.use_api && p.has_api() && !cfg.api_key.trim().is_empty())
+                        .filter(|_| {
+                            cfg.use_api
+                                && p.has_api()
+                                && st.balance_key.is_some()
+                                && st.balance_key == deepseek::key_fingerprint(&cfg.api_key)
+                        })
                         .map(|mut b| {
                             b.low = deepseek::low_balance(&b, &cfg);
                             b.spend = deepseek::spend_estimates(&st.balance_samples, now);

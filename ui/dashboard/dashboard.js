@@ -265,6 +265,12 @@
         `<div class="parts"><span>${esc(tr('bal.granted'))} <b>${esc(U.fmtBalance(b.granted, b.currency))}</b></span>` +
         `<span>${esc(tr('bal.topped'))} <b>${esc(U.fmtBalance(b.toppedUp, b.currency))}</b></span></div></div>`;
     }
+    // an answer without any currency line ({"is_available": false, "balance_infos": []})
+    if (!bal.infos.length) {
+      html +=
+        `<div class="bal-cur${R.isLow(bal) || !bal.available ? ' low' : ''}"><div class="k">${esc(tr('bal.total'))}</div>` +
+        `<div class="v">${esc(R.noLinesText(bal))}</div><div class="parts"><span>${esc(tr('bal.none'))}</span></div></div>`;
+    }
     html += `</div>`;
     const info = [`<span>${esc(tr('bal.at', { t: U.relTime(bal.at, now) }))}</span>`];
     for (const e of bal.spend || []) {
@@ -274,7 +280,7 @@
     if (!(bal.spend || []).length) info.push(`<span title="${esc(tr('bal.spendTitle'))}">${esc(tr('bal.spendNone'))}</span>`);
     html += `<div class="bal-info">${info.join('')}</div>`;
     const warn = [];
-    if (bal.low) warn.push(tr('bal.lowLong', { amount: U.fmtBalance(c.balanceAlertBelow, bal.low) }));
+    if (R.isLow(bal)) warn.push(tr('bal.lowLong', { amount: U.fmtBalance(c.balanceAlertBelow, bal.low) }));
     if (!bal.available) warn.push(tr('bal.unavailable'));
     if (warn.length) html += `<div class="note">${esc(warn.join(' · '))}</div>`;
     return html;

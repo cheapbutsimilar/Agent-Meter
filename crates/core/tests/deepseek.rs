@@ -536,3 +536,137 @@ fn harness_home_follows_dsh_home_and_ignores_old_logs() {
     r.svc.refresh(&s, false, now);
     assert_eq!(snap(&r.svc, &s, now).tokens.week, 0);
 }
+
+// ------------------------------------------------------------------ review fixes (PR #5)
+
+fn with_total(cny: &str) -> Value {
+    let mut body = two_currencies();
+    body["balance_infos"][0]["total_balance"] = json!(cny);
+    body
+}
+
+#[test]
+fn another_key_starts_the_balance_readings_over() {
+    let dir = tempfile::tempdir().unwrap();
+    let cache = dir.path().join("usage-cache.json");
+    let now = now_ms();
+    let reply = Arc::new(Mutex::new((200, with_total("110.00").to_string())));
+    let h = FakeHttp {
+        reply: reply.clone(),
+        calls: Arc::new(Mutex::new(vec![])),
+    };
+    let env = Env {
+        home: dir.path().to_path_buf(),
+        vars: Default::default(),
+    };
+    let mut svc = UsageService::new(Some(cache.clone()), env, Box::new(h), now - HOUR);
+    let a = only(json!({ "apiKey": KEY }));
+    svc.refresh(&a, true, now);
+    *reply.lock().unwrap() = (200, with_total("100.00").to_string());
+    svc.refresh(&a, true, now + 2 * HOUR);
+    let day = |p: &ProviderSnapshot| {
+        p.balance.as_ref().and_then(|b| {
+            b.spend
+                .iter()
+                .find(|e| e.currency == "CNY")
+                .map(|e| e.amount)
+        })
+    };
+    assert_eq!(
+        day(&snap(&svc, &a, now + 2 * HOUR)),
+        Some(10.0),
+        "same account: real spend"
+    );
+
+    // the key is swapped for another account's: until it has been asked with, nothing shows
+    let b = only(json!({ "apiKey": "sk-another-made-up-account-77" }));
+    let p = snap(&svc, &b, now + 2 * HOUR);
+    assert!(
+        p.balance.is_none(),
+        "the previous account's balance is not shown under a new key"
+    );
+    // the new account has CNY 10: 110 → 10 must not become 100 of "spend"
+    *reply.lock().unwrap() = (200, with_total("10.00").to_string());
+    svc.refresh(&b, true, now + 3 * HOUR);
+    let p = snap(&svc, &b, now + 3 * HOUR);
+    assert_eq!(p.balance.as_ref().unwrap().infos[0].total, 10.0);
+    assert_eq!(
+        day(&p),
+        None,
+        "one reading of the new account: no estimate at all"
+    );
+    assert_eq!(svc.state_mut("deepseek").balance_samples["CNY"].len(), 1);
+
+    // readings are tied to a fingerprint, never the key; the cache file holds no key
+    let fp = svc.state_mut("deepseek").balance_key.clone().unwrap();
+    assert_eq!(fp.len(), 16);
+    assert!(fp.bytes().all(|c| c.is_ascii_hexdigit()));
+    assert_eq!(
+        Some(fp),
+        deepseek::key_fingerprint("sk-another-made-up-account-77")
+    );
+    assert_ne!(
+        deepseek::key_fingerprint(KEY),
+        deepseek::key_fingerprint("sk-another-made-up-account-77")
+    );
+    svc.save(now + 3 * HOUR, true);
+    let saved = fs::read_to_string(&cache).unwrap();
+    assert!(saved.contains("balanceKey"));
+    assert!(
+        !saved.contains("made-up-account") && !saved.contains("notreal"),
+        "no key in the cache"
+    );
+
+    // the key is removed: balance and readings are gone, and stay gone with the old key back
+    let none = only(json!({ "apiKey": "" }));
+    svc.refresh(&none, true, now + 4 * HOUR);
+    assert!(snap(&svc, &none, now + 4 * HOUR).balance.is_none());
+    let st = svc.state_mut("deepseek");
+    assert!(st.balance.is_none() && st.balance_samples.is_empty() && st.balance_key.is_none());
+    assert!(
+        snap(&svc, &a, now + 4 * HOUR).balance.is_none(),
+        "not before asking again"
+    );
+}
+
+#[test]
+fn an_unavailable_answer_without_currency_lines_is_kept() {
+    let dir = tempfile::tempdir().unwrap();
+    let now = now_ms();
+    let empty = json!({ "is_available": false, "balance_infos": [] });
+    let mut r = rig(dir.path(), &[], 200, empty);
+    let cfg = |alert: bool, cur: &str| {
+        only(
+            json!({ "apiKey": KEY, "balanceAlert": alert, "balanceAlertBelow": 5, "balanceAlertCurrency": cur }),
+        )
+    };
+    r.svc.refresh(&cfg(true, ""), true, now);
+    let p = snap(&r.svc, &cfg(true, ""), now);
+    assert_eq!(p.api_error, None, "a successful answer");
+    let b = p.balance.expect("kept, not dropped as 'still checking'");
+    assert!(!b.available && b.infos.is_empty());
+    // the warning still applies: nothing left in the watched currency
+    assert_eq!(b.low.as_deref(), Some(""), "main currency, unknown here");
+    let json = serde_json::to_value(&b).unwrap();
+    assert_eq!(json["low"], "", "sent to the windows as an empty code");
+    assert_eq!(
+        snap(&r.svc, &cfg(true, "usd"), now)
+            .balance
+            .unwrap()
+            .low
+            .as_deref(),
+        Some("USD")
+    );
+    assert_eq!(
+        snap(&r.svc, &cfg(false, ""), now).balance.unwrap().low,
+        None
+    );
+    // an available account with no lines is not "low"
+    *r.reply.lock().unwrap() = (
+        200,
+        json!({ "is_available": true, "balance_infos": [] }).to_string(),
+    );
+    r.svc.refresh(&cfg(true, ""), true, now + MIN);
+    let b = snap(&r.svc, &cfg(true, ""), now + MIN).balance.unwrap();
+    assert!(b.available && b.low.is_none());
+}

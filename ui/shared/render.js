@@ -35,8 +35,13 @@
   /** Qwen Code is installed but left no recordings lately: nothing to count yet. */
   const qwenIdle = (p) => p.id === 'qwen' && !p.logFiles && !(p.tokens || {}).week;
 
-  /** DeepSeek: the balance readings, when there are any. */
-  const balanceOf = (p) => (p.balance && (p.balance.infos || []).length ? p.balance : null);
+  /** DeepSeek: the last balance reading. Kept even with no currency lines at all
+   *  (`{"is_available": false, "balance_infos": []}` is an answer, not a pending one). */
+  const balanceOf = (p) => (p.balance ? Object.assign({ infos: [] }, p.balance) : null);
+  /** The low-balance flag: a currency code, or "" for the main one when there is none. */
+  const isLow = (bal) => !!bal && bal.low != null;
+  /** "사용 불가" / "잔액 없음" for a reading without any currency line. */
+  const noLinesText = (bal) => tr(bal.available ? 'bal.noneShort' : 'bal.unavailableShort');
   /** DeepSeek: why there is no balance to show yet. */
   function balanceWaiting(p, settings) {
     const cfg = (settings.providers || {})[p.id] || {};
@@ -66,7 +71,8 @@
     for (const b of bal ? bal.infos : []) {
       lines.push(tr('bal.tipLine', { amount: U.fmtBalance(b.total, b.currency), granted: U.fmtBalance(b.granted, b.currency), topped: U.fmtBalance(b.toppedUp, b.currency) }));
     }
-    if (bal && bal.low) lines.push(`! ${tr('bal.low')}`);
+    if (bal && !bal.infos.length) lines.push(tr('bal.none'));
+    if (isLow(bal)) lines.push(`! ${tr('bal.low')}`);
     if (bal && !bal.available) lines.push(`! ${tr('bal.unavailable')}`);
     const t = p.tokens || {};
     if (U.balanceOnly(p)) lines.push(tr('bal.usageNone'));
@@ -337,7 +343,9 @@
       if (!ws.length && bal) {
         // the main currency, prominently; the rest is in the tooltip
         const b = bal.infos[0];
-        html += `<span class="bal${bal.low || !bal.available ? ' low' : ''}"><small>${esc(b.currency)}</small>${esc(U.fmtBalance(b.total, ''))}</span>`;
+        const warn = isLow(bal) || !bal.available ? ' low' : '';
+        if (b) html += `<span class="bal${warn}"><small>${esc(b.currency)}</small>${esc(U.fmtBalance(b.total, ''))}</span>`;
+        else html += `<span class="bal${warn}">${esc(noLinesText(bal))}</span>`;
       } else if (!ws.length) {
         html += `<span class="tok">${U.fmtNum(statTokens(p, settings))}</span>`;
       }
@@ -460,8 +468,10 @@
         for (const b of bal.infos) {
           html += `<div class="bal${bal.low === b.currency ? ' low' : ''}"><span class="cur">${esc(b.currency)}</span><b>${esc(U.fmtBalance(b.total, ''))}</b><span class="sub">${esc(tr('bal.left'))}</span></div>`;
         }
+        // an answer without any currency line: say so plainly instead of "checking"
+        if (!bal.infos.length) html += `<div class="bal${isLow(bal) || !bal.available ? ' low' : ''}"><b>${esc(noLinesText(bal))}</b></div>`;
         const notes = [];
-        if (bal.low) notes.push(`<span class="fc">${esc(tr('bal.low'))}</span>`);
+        if (isLow(bal)) notes.push(`<span class="fc">${esc(tr('bal.low'))}</span>`);
         if (!bal.available) notes.push(`<span class="fc">${esc(tr('bal.unavailable'))}</span>`);
         if (U.balanceOnly(p)) notes.push(`<span title="${esc(tr('bal.usageNoneLong'))}">${esc(tr('bal.usageNone'))}</span>`);
         if (notes.length) html += `<div class="meta">${notes.join('')}</div>`;
@@ -509,6 +519,8 @@
     forecastText,
     shownProviders,
     balanceOf,
+    isLow,
+    noLinesText,
     ICON,
     poke,
     previewChaos,

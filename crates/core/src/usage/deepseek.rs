@@ -36,6 +36,7 @@ use crate::time::{DAY, HOUR};
 use ruzstd::decoding::errors::{FrameDecoderError, ReadFrameHeaderError};
 use ruzstd::decoding::{BlockDecodingStrategy, FrameDecoder};
 use serde_json::Value;
+use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
@@ -108,10 +109,11 @@ impl Provider for DeepSeek {
 
     fn poll(&mut self, ctx: &mut Ctx, now: i64) {
         let key = ctx.cfg.api_key.trim().to_string();
+        // a replaced or removed key is another account: its readings must not carry over
+        bind_balance_to_key(ctx.state, &key);
         if key.is_empty() {
             // nothing to ask with yet: the Agents page asks for a key
             ctx.state.api_error = None;
-            ctx.state.balance = None;
             return;
         }
         let headers = [
@@ -215,6 +217,29 @@ pub fn parse_balance(json: &Value, now: i64) -> Result<Balance, String> {
     })
 }
 
+/// A short fingerprint of an API key (the first 8 bytes of its SHA-256, in hex), to tell
+/// which key readings came from without keeping the key itself. `None` for no key.
+pub fn key_fingerprint(key: &str) -> Option<String> {
+    let key = key.trim();
+    if key.is_empty() {
+        return None;
+    }
+    let digest = Sha256::digest(key.as_bytes());
+    Some(digest[..8].iter().map(|b| format!("{b:02x}")).collect())
+}
+
+/// Tie the stored balance and its readings to `key`: when the key changed (another account)
+/// or is gone, the last balance and every reading are dropped, so a drop from one account's
+/// total to another's never shows up as spend.
+pub fn bind_balance_to_key(state: &mut ProviderState, key: &str) {
+    let fp = key_fingerprint(key);
+    if state.balance_key != fp {
+        state.balance = None;
+        state.balance_samples.clear();
+        state.balance_key = fp;
+    }
+}
+
 /// Keep a reading for the spend estimate: when it changed, else at most once an hour.
 pub fn record_balance(samples: &mut BTreeMap<String, Vec<(i64, f64)>>, b: &Balance, now: i64) {
     for i in &b.infos {
@@ -271,7 +296,10 @@ pub fn spend_estimates(
 }
 
 /// The currency whose total is under the configured warning amount, when the warning is on.
-/// An empty currency setting watches the account's first (main) currency.
+/// An empty currency setting watches the account's first (main) currency. With nothing in
+/// the watched currency at all while the platform says the account can't pay
+/// (`is_available: false`, e.g. an empty `balance_infos`), the balance is as low as it gets:
+/// that warns too, with the watched currency ("" when it is the main one, unknown here).
 pub fn low_balance(b: &Balance, cfg: &ProviderConfig) -> Option<String> {
     if !cfg.balance_alert || cfg.balance_alert_below <= 0.0 {
         return None;
@@ -283,8 +311,12 @@ pub fn low_balance(b: &Balance, cfg: &ProviderConfig) -> Option<String> {
         b.infos
             .iter()
             .find(|i| i.currency.eq_ignore_ascii_case(want))
-    }?;
-    (info.total < cfg.balance_alert_below).then(|| info.currency.clone())
+    };
+    match info {
+        Some(i) => (i.total < cfg.balance_alert_below).then(|| i.currency.clone()),
+        None if !b.available => Some(want.to_ascii_uppercase()),
+        None => None,
+    }
 }
 
 /// `sk-…f3a9`: enough to tell keys apart, never enough to use one. Short keys show nothing.

@@ -164,16 +164,18 @@ fn check_balance(app: &AppHandle, p: &agentmeter_core::usage::ProviderSnapshot, 
         "event",
         json!({ "type": "lowBalance", "provider": p.id, "currency": cur, "total": total, "below": below }),
     );
-    let total = total.unwrap_or(0.0);
+    // nothing in the watched currency (an unavailable account with no balance lines): 0
+    let left = format!("{cur} {:.2}", total.unwrap_or(0.0));
+    let left = left.trim();
     let (title, body) = if en {
         (
             format!("{} balance low", p.name),
-            format!("{cur} {total:.2} left (warning below {below:.2})"),
+            format!("{left} left (warning below {below:.2})"),
         )
     } else {
         (
             format!("{} 잔액 부족", p.name),
-            format!("남은 잔액 {cur} {total:.2} (경고 기준 {below:.2})"),
+            format!("남은 잔액 {left} (경고 기준 {below:.2})"),
         )
     };
     notify(app, &title, &body);
