@@ -35,6 +35,14 @@
   /** Qwen Code is installed but left no recordings lately: nothing to count yet. */
   const qwenIdle = (p) => p.id === 'qwen' && !p.logFiles && !(p.tokens || {}).week;
 
+  /** DeepSeek: the balance readings, when there are any. */
+  const balanceOf = (p) => (p.balance && (p.balance.infos || []).length ? p.balance : null);
+  /** DeepSeek: why there is no balance to show yet. */
+  function balanceWaiting(p, settings) {
+    const cfg = (settings.providers || {})[p.id] || {};
+    return tr(cfg.apiKeyMask ? 'bal.waiting' : 'bal.noKey');
+  }
+
   function forecastText(w, now) {
     if (!w.exhaustBeforeReset || !w.eta) return '';
     return tr('w.forecast', { t: U.fmtLeft(w.eta - now) });
@@ -54,8 +62,15 @@
       else if (w.ratePerHour) lines.push(tr('w.tipRate', { r: w.ratePerHour.toFixed(1) }));
     }
     if (isOld(p, now)) lines.push(tr('ag.limitsAt', { t: U.relTime(p.limitsAt, now) }));
+    const bal = balanceOf(p);
+    for (const b of bal ? bal.infos : []) {
+      lines.push(tr('bal.tipLine', { amount: U.fmtBalance(b.total, b.currency), granted: U.fmtBalance(b.granted, b.currency), topped: U.fmtBalance(b.toppedUp, b.currency) }));
+    }
+    if (bal && bal.low) lines.push(`! ${tr('bal.low')}`);
+    if (bal && !bal.available) lines.push(`! ${tr('bal.unavailable')}`);
     const t = p.tokens || {};
-    lines.push(tr('w.tipToday', { n: U.fmtNum(t.today), cost: U.fmtMoney(t.costToday) }));
+    if (U.balanceOnly(p)) lines.push(tr('bal.usageNone'));
+    else lines.push(tr('w.tipToday', { n: U.fmtNum(t.today), cost: U.fmtMoney(t.costToday) }));
     if (qwenIdle(p)) lines.push(tr('qwen.recording'));
     if (p.apiError) lines.push(`! ${I18N.apiError(p.apiError)}`);
     return lines.join('\n');
@@ -318,7 +333,12 @@
       if (o.logo) html += `<span class="lg">${logo(p.id, h >= 34 ? 18 : 16)}${active}</span>`;
       if (o.name) html += `<span class="nm">${esc(p.name)}</span>`;
       if (bubble) html += bubble;
-      if (!ws.length) {
+      const bal = balanceOf(p);
+      if (!ws.length && bal) {
+        // the main currency, prominently; the rest is in the tooltip
+        const b = bal.infos[0];
+        html += `<span class="bal${bal.low || !bal.available ? ' low' : ''}"><small>${esc(b.currency)}</small>${esc(U.fmtBalance(b.total, ''))}</span>`;
+      } else if (!ws.length) {
         html += `<span class="tok">${U.fmtNum(statTokens(p, settings))}</span>`;
       }
       for (let i = 0; i < ws.length; i += rowsMax) {
@@ -336,7 +356,7 @@
         html += `</div>`;
       }
       // Antigravity writes no token logs, so it has no token or cost figures
-      if ((o.tokens || o.cost) && U.hasTokens(p.id)) {
+      if ((o.tokens || o.cost) && U.hasTokens(p.id) && !U.balanceOnly(p)) {
         html += `<div class="ex">`;
         if (o.tokens) html += `<span>${U.fmtNum(statTokens(p, settings))}</span>`;
         if (o.cost) html += `<span>${U.fmtMoney(statCost(p, settings))}</span>`;
@@ -435,10 +455,22 @@
         }
         if (meta.length) html += `<div class="meta">${meta.join('')}</div>`;
       }
-      if (!ws.length && qwenIdle(p)) html += `<div class="meta"><span title="${esc(tr('qwen.recording'))}">${esc(tr('w.qwenIdle'))}</span></div>`;
+      const bal = balanceOf(p);
+      if (bal) {
+        for (const b of bal.infos) {
+          html += `<div class="bal${bal.low === b.currency ? ' low' : ''}"><span class="cur">${esc(b.currency)}</span><b>${esc(U.fmtBalance(b.total, ''))}</b><span class="sub">${esc(tr('bal.left'))}</span></div>`;
+        }
+        const notes = [];
+        if (bal.low) notes.push(`<span class="fc">${esc(tr('bal.low'))}</span>`);
+        if (!bal.available) notes.push(`<span class="fc">${esc(tr('bal.unavailable'))}</span>`);
+        if (U.balanceOnly(p)) notes.push(`<span title="${esc(tr('bal.usageNoneLong'))}">${esc(tr('bal.usageNone'))}</span>`);
+        if (notes.length) html += `<div class="meta">${notes.join('')}</div>`;
+      } else if (p.id === 'deepseek' && !ws.length) {
+        html += `<div class="meta"><span>${esc(balanceWaiting(p, settings))}</span></div>`;
+      } else if (!ws.length && qwenIdle(p)) html += `<div class="meta"><span title="${esc(tr('qwen.recording'))}">${esc(tr('w.qwenIdle'))}</span></div>`;
       else if (!ws.length) html += `<div class="meta"><span>${esc(tr(p.id === 'qwen' ? 'w.localOnly' : 'w.noLimits'))}</span></div>`;
       const stats = [];
-      const counted = U.hasTokens(p.id);
+      const counted = U.hasTokens(p.id) && !U.balanceOnly(p);
       const week = isWeek(settings);
       if (o.tokens && counted) stats.push(tr(week ? 'w.week' : 'w.today', { n: U.fmtNum(statTokens(p, settings)) }));
       if (o.cost && counted) stats.push(`<b>${U.fmtMoney(statCost(p, settings))}</b> <span title="${esc(tr('w.costTitle'))}">${esc(tr('w.cost'))}</span>`);
@@ -476,6 +508,7 @@
     resetText,
     forecastText,
     shownProviders,
+    balanceOf,
     ICON,
     poke,
     previewChaos,

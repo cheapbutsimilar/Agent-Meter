@@ -116,6 +116,21 @@
 .w.taskbar .tok {
   color: var(--text-2);
 }
+/* DeepSeek: prepaid balance instead of % bars */
+.w.taskbar .bal {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.w.taskbar .bal small {
+  font-size: 9px;
+  font-weight: 600;
+  color: var(--text-3);
+  margin-right: 3px;
+}
+.w.taskbar .bal.low {
+  color: var(--meter-warn);
+}
 .w.taskbar .sys .lb {
   min-width: 26px;
 }
@@ -280,6 +295,31 @@
   margin: 1px 0 6px 54px;
   color: var(--text-3);
   font-size: 11px;
+}
+.w.floating .bal {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 2px 0 4px;
+  font-variant-numeric: tabular-nums;
+}
+.w.floating .bal .cur {
+  min-width: 48px;
+  color: var(--text-2);
+  font-size: 11px;
+  font-weight: 600;
+}
+.w.floating .bal b {
+  font-size: 17px;
+  font-weight: 700;
+}
+.w.floating .bal .sub {
+  color: var(--text-3);
+  font-size: 10px;
+  font-weight: 600;
+}
+.w.floating .bal.low b {
+  color: var(--meter-warn);
 }
 .w.floating .meta .fc {
   color: var(--accent);

@@ -4,6 +4,7 @@ pub mod antigravity;
 pub mod claude;
 pub mod codex;
 pub mod common;
+pub mod deepseek;
 pub mod files;
 pub mod gemini;
 pub mod grok;
@@ -47,6 +48,9 @@ pub struct ProviderSnapshot {
     pub tokens: TokenStats,
     pub history: Vec<HistoryDay>,
     pub detected: bool,
+    /// Prepaid account balance (DeepSeek), with the low-balance flag and spend estimate.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub balance: Option<common::Balance>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -113,6 +117,7 @@ impl UsageService {
             Box::new(minimax::MiniMax),
             Box::new(zai::Zai),
             Box::new(qwen::Qwen::default()),
+            Box::new(deepseek::DeepSeek::default()),
         ];
         let states = providers
             .iter()
@@ -323,6 +328,15 @@ impl UsageService {
                     tokens,
                     history: self.ledger.history(id, 30, now),
                     detected,
+                    balance: st
+                        .balance
+                        .clone()
+                        .filter(|_| cfg.use_api && p.has_api() && !cfg.api_key.trim().is_empty())
+                        .map(|mut b| {
+                            b.low = deepseek::low_balance(&b, &cfg);
+                            b.spend = deepseek::spend_estimates(&st.balance_samples, now);
+                            b
+                        }),
                 }
             })
             .collect();

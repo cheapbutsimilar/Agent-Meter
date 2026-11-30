@@ -12,6 +12,7 @@ serde_json = "1"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 memchr = "2"
 wait-timeout = "0.2"
+ruzstd = "0.8"
 
 [dev-dependencies]
 tempfile = "3"

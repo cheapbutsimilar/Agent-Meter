@@ -139,6 +139,46 @@ fn forecast_memo_path(app: &AppHandle) -> std::path::PathBuf {
         .join("forecast-notified.json")
 }
 
+/// "Balance low" (DeepSeek): once each time the watched balance falls under the amount set in
+/// Agents, again only after a top-up brought it back over. Not for the first reading after
+/// start-up, like the limit alerts; turning the warning on while already low does notify.
+fn check_balance(app: &AppHandle, p: &agentmeter_core::usage::ProviderSnapshot, en: bool) {
+    let st = app.state::<AppState>();
+    let Some(b) = &p.balance else { return };
+    let key = format!("{}:balance", p.id);
+    let low = b.low.as_ref();
+    let prev = lock(&st.alerts).get(&key).map(|m| m.level);
+    lock(&st.alerts).insert(
+        key,
+        AlertMemo {
+            level: low.is_some() as usize,
+            ..Default::default()
+        },
+    );
+    let (Some(0), Some(cur)) = (prev, low) else {
+        return;
+    };
+    let total = b.infos.iter().find(|i| &i.currency == cur).map(|i| i.total);
+    let below = st.settings().provider(&p.id).balance_alert_below;
+    let _ = app.emit(
+        "event",
+        json!({ "type": "lowBalance", "provider": p.id, "currency": cur, "total": total, "below": below }),
+    );
+    let total = total.unwrap_or(0.0);
+    let (title, body) = if en {
+        (
+            format!("{} balance low", p.name),
+            format!("{cur} {total:.2} left (warning below {below:.2})"),
+        )
+    } else {
+        (
+            format!("{} 잔액 부족", p.name),
+            format!("남은 잔액 {cur} {total:.2} (경고 기준 {below:.2})"),
+        )
+    };
+    notify(app, &title, &body);
+}
+
 /// Threshold, reset and "runs out before reset" notifications.
 fn check_alerts(app: &AppHandle, snap: &Snapshot) {
     let st = app.state::<AppState>();
@@ -155,6 +195,7 @@ fn check_alerts(app: &AppHandle, snap: &Snapshot) {
     };
     let mut forecast_changed = false;
     for p in snap.providers.iter().filter(|p| p.enabled) {
+        check_balance(app, p, en);
         for w in p.windows.iter().filter(|w| !w.minor) {
             let key = format!("{}:{}", p.id, w.id);
             let prev = lock(&st.alerts).get(&key).cloned();

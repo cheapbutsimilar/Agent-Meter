@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
 
-pub const PROVIDER_IDS: [&str; 8] = [
+pub const PROVIDER_IDS: [&str; 9] = [
     "claude",
     "codex",
     "gemini",
@@ -13,6 +13,7 @@ pub const PROVIDER_IDS: [&str; 8] = [
     "minimax",
     "zai",
     "qwen",
+    "deepseek",
 ];
 pub const SETTINGS_VERSION: u32 = 3;
 
@@ -37,13 +38,20 @@ pub struct ProviderConfig {
     /// Antigravity only: the official agy.exe's absolute path. Empty finds it on its own
     /// (`where agy`, then the default install folders).
     pub antigravity_path: String,
-    /// MiniMax and Z.AI: the API key their usage endpoints take (kept in this settings file).
+    /// MiniMax, Z.AI and DeepSeek: the API key their usage endpoints take (kept in this
+    /// settings file only; the windows get a masked form, see [`Settings::for_ui`]).
     pub api_key: String,
     /// MiniMax and Z.AI: which platform the key belongs to, "global" or "china".
     pub region: String,
-    /// Qwen only: the Qwen Code home folder (holding `projects/`). Empty: `QWEN_HOME`,
-    /// then `~/.qwen`.
+    /// Qwen: the Qwen Code home folder (holding `projects/`). Empty: `QWEN_HOME`, then
+    /// `~/.qwen`. DeepSeek: the DeepSeek Harness home (holding `sessions/`). Empty:
+    /// `DSH_HOME`, then `~/.dsh`.
     pub log_path: String,
+    /// DeepSeek: warn when the balance falls under `balance_alert_below`.
+    pub balance_alert: bool,
+    pub balance_alert_below: f64,
+    /// The currency the warning watches ("CNY", "USD"); empty: the account's main one.
+    pub balance_alert_currency: String,
 }
 
 impl Default for ProviderConfig {
@@ -61,6 +69,9 @@ impl Default for ProviderConfig {
             api_key: String::new(),
             region: "global".into(),
             log_path: String::new(),
+            balance_alert: false,
+            balance_alert_below: 10.0,
+            balance_alert_currency: String::new(),
         }
     }
 }
@@ -360,7 +371,30 @@ impl Settings {
     pub fn merged(&self, patch: &Value) -> Self {
         let mut base = serde_json::to_value(self).unwrap_or(Value::Null);
         deep_merge(&mut base, patch);
-        Self::from_value(Some(base))
+        let mut next = Self::from_value(Some(base));
+        // the windows only ever see masked keys: one sent back never replaces the real key
+        for (id, c) in next.providers.iter_mut() {
+            if c.api_key.contains(['…', '•']) {
+                c.api_key = self.provider(id).api_key;
+            }
+        }
+        next
+    }
+
+    /// The settings as the windows get them: every API key replaced by `""`, with only its
+    /// masked form (`apiKeyMask`, e.g. "sk-…f3a9") alongside. The real keys stay here.
+    pub fn for_ui(&self) -> Value {
+        let mut v = serde_json::to_value(self).unwrap_or(Value::Null);
+        if let Some(provs) = v.get_mut("providers").and_then(|p| p.as_object_mut()) {
+            for (id, p) in provs.iter_mut() {
+                let mask = crate::usage::deepseek::mask_key(&self.provider(id).api_key);
+                if let Some(o) = p.as_object_mut() {
+                    o.insert("apiKey".into(), Value::String(String::new()));
+                    o.insert("apiKeyMask".into(), Value::String(mask));
+                }
+            }
+        }
+        v
     }
 
     fn sanitize(&mut self) {
@@ -377,6 +411,14 @@ impl Settings {
                 .take(512)
                 .collect();
             c.log_path = c.log_path.trim().chars().take(1024).collect();
+            c.balance_alert_below = clamp_or(c.balance_alert_below, 0.0, 1e9, 10.0);
+            let cur = c.balance_alert_currency.trim().to_ascii_uppercase();
+            c.balance_alert_currency =
+                if cur.len() <= 8 && cur.bytes().all(|b| b.is_ascii_alphabetic()) {
+                    cur
+                } else {
+                    String::new()
+                };
         }
         if self.mode != "taskbar" && self.mode != "floating" {
             self.mode = "floating".into();

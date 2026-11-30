@@ -659,6 +659,59 @@ input[type='range'] {
 .lim .info .pace-fast {
   color: var(--accent);
 }
+/* DeepSeek balance */
+.bal-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+  margin-top: 6px;
+}
+.bal-cur {
+  padding: 10px 12px;
+  border-radius: var(--radius-s);
+  background: var(--bg-hover);
+}
+.bal-cur .k {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-3);
+}
+.bal-cur .v {
+  margin-top: 4px;
+  font-size: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.bal-cur.low .v {
+  color: var(--meter-warn);
+}
+.bal-cur .parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin-top: 6px;
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+.bal-cur .parts b {
+  color: var(--text-2);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.bal-info {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 14px;
+  margin-top: 8px;
+  font-size: 11.5px;
+  color: var(--text-3);
+  line-height: 1.55;
+}
+.keybox {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
 .astats {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1284,6 +1337,9 @@ table.tbl {
 }
 .inp.sel {
   width: 180px;
+}
+.inp.sel.cur {
+  width: 150px;
 }
 .rangef {
   display: flex;
