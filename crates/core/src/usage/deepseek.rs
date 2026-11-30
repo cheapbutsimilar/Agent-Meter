@@ -608,14 +608,14 @@ mod tests {
 
     #[test]
     fn masks_keys() {
-        assert_eq!(mask_key("sk-0123456789abcdef0123f3a9"), "sk-…f3a9");
-        assert_eq!(mask_key("  sk-0123456789abcdef0123f3a9\n"), "sk-…f3a9");
+        assert_eq!(mask_key("sk-madeup-not-a-real-key-f3a9"), "sk-…f3a9");
+        assert_eq!(mask_key("  sk-madeup-not-a-real-key-f3a9\n"), "sk-…f3a9");
         assert_eq!(mask_key("abcdefghijklmnop"), "ab…mnop");
         assert_eq!(mask_key("sk-short"), "••••");
         assert_eq!(mask_key(""), "");
-        let key = "sk-9f8e7d6c5b4a39281706f3a9";
+        let key = "sk-madeupfixturemiddlepartf3a9";
         let m = mask_key(key);
-        assert!(!m.contains("9f8e7d6c5b4a3928"), "the middle never shows");
+        assert!(!m.contains("fixture"), "the middle never shows");
         assert!(m.chars().count() <= 8);
     }
 
