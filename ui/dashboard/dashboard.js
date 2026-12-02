@@ -24,7 +24,7 @@
   const ui = {
     metric: 'tokens',
     range: 30,
-    agents: new Set(['claude', 'codex', 'gemini', 'antigravity', 'grok', 'minimax', 'zai', 'qwen']),
+    agents: new Set(['claude', 'codex', 'gemini', 'antigravity', 'grok', 'minimax', 'zai', 'qwen', 'deepseek']),
     displayTab: S.settings.mode === 'floating' ? 'floating' : 'taskbar',
     recording: null,
     hotkeyErrors: S.hotkeyErrors || [],
@@ -53,7 +53,9 @@
   const isShown = (p) => cfgOf(p.id).visible !== false;
   const FABLE_IDS = ['7d_fable', '5h_fable'];
   /** Agents read with an API key from Settings (no CLI login to connect). */
-  const KEYED = ['minimax', 'zai'];
+  const KEYED = ['minimax', 'zai', 'deepseek'];
+  /** The windows never get a key, only its masked form: is one saved? */
+  const hasKey = (id) => !!(cfgOf(id).apiKeyMask || '').trim();
   /** Antigravity where its limits can't be collected (macOS, Linux): `{ login }`, else null. */
   function agyElsewhere(p) {
     const st = (S.setup || {}).antigravity;
@@ -65,7 +67,8 @@
     if (agyElsewhere(p)) return tr('ov.agyWinNote');
     if (p.id === 'antigravity' && !p.detected) return tr('ov.agyNote');
     if (p.id === 'codex') return tr('ov.codexNote');
-    if (KEYED.includes(p.id)) return (cfgOf(p.id).apiKey || '').trim() ? tr('ov.waiting') : tr('ov.keyNote');
+    if (p.id === 'deepseek') return hasKey(p.id) ? tr('bal.waiting') : tr('bal.keyNote');
+    if (KEYED.includes(p.id)) return hasKey(p.id) ? tr('ov.waiting') : tr('ov.keyNote');
     if (p.id === 'qwen') return p.logFiles ? tr('ov.qwenNote') : tr('qwen.recording');
     return p.detected ? tr('ov.waiting') : tr('ov.noLogs');
   }
@@ -100,11 +103,13 @@
   function statusOf(p, now) {
     if (!p.enabled) return `<span class="status"><i></i>${esc(tr('status.off'))}</span>`;
     if (U.isActive(p, now)) return `<span class="status live"><i></i>${esc(tr('status.working'))}</span>`;
-    if (KEYED.includes(p.id) && !(cfgOf(p.id).apiKey || '').trim()) return `<span class="status"><i></i>${esc(tr('status.noKey'))}</span>`;
+    // DeepSeek also counts DeepSeek Harness logs: without a key it still has usage to show
+    if (KEYED.includes(p.id) && !hasKey(p.id) && !(p.id === 'deepseek' && p.logFiles)) return `<span class="status"><i></i>${esc(tr('status.noKey'))}</span>`;
     // not "not detected": the CLI may well be here, its limits just can't be read on this system
     const agy = agyElsewhere(p);
     if (agy) return `<span class="status"><i></i>${esc(tr(agy.login ? 'status.agyWinOnly' : 'ag.agy.winOnly'))}</span>`;
     if (!p.detected) return `<span class="status"><i></i>${esc(tr('status.notFound'))}</span>`;
+    if (U.balanceOnly(p)) return `<span class="status"><i></i>${esc(p.balance ? tr('bal.at', { t: U.relTime(p.balance.at, now) }) : tr('bal.waiting'))}</span>`;
     // Antigravity, MiniMax and Z.AI have no activity log, only their limit readings
     if (!U.hasTokens(p.id)) return `<span class="status"><i></i>${esc(p.limitsAt ? tr('ag.limitsAt', { t: U.relTime(p.limitsAt, now) }) : tr('ov.waiting'))}</span>`;
     return `<span class="status"><i></i>${esc(tr('status.last', { t: U.relTime(p.tokens.lastEventAt, now) }))}</span>`;
@@ -225,21 +230,59 @@
       const offIds = (cfgOf(p.id).hiddenWindows || []).filter((id) => FABLE_IDS.includes(id));
       const wins = p.windows.filter((w) => !offIds.includes(w.id));
       if (wins.length) html += wins.map((w) => limitRow(w, now)).join('');
+      else if (p.id === 'deepseek') html += balanceBlock(p, now);
       else
         html += `<div class="note muted">${esc(noLimitsNote(p))}</div>`;
       // Antigravity, MiniMax and Z.AI write no token logs: no token or cost figures to show
-      if (U.hasTokens(p.id)) html +=
+      // (nor DeepSeek without DeepSeek Harness logs: balance only)
+      if (U.balanceOnly(p)) html += `<div class="note muted">${esc(tr('bal.usageNoneLong'))}</div>`;
+      else if (U.hasTokens(p.id)) html +=
         `<div class="astats"><div><div class="k">${esc(tr('ov.today'))}</div><div class="v">${U.fmtNum(t.today)}</div></div>` +
         `<div><div class="k">${esc(tr('ov.last5h'))}</div><div class="v">${U.fmtNum(t.last5h)}</div></div>` +
         `<div><div class="k">${esc(tr('ov.last7d'))}</div><div class="v">${U.fmtNum(t.week)}</div></div>` +
         `<div><div class="k">${esc(tr('ov.costToday'))}</div><div class="v">${U.fmtMoneyHtml(t.costToday)}</div></div></div>`;
-      if (U.hasTokens(p.id)) html += sparkline(p);
+      if (U.hasTokens(p.id) && !U.balanceOnly(p)) html += sparkline(p);
       const note = [p.apiError, p.commandError, p.scanError].filter(Boolean).map(I18N.apiError).join(' · ');
       const btn = connectBtn(p);
       if (note || btn) html += `<div class="note-row">${note ? `<div class="note">${esc(note)}</div>` : '<span></span>'}${btn}</div>`;
       html += `</div>`;
     }
     html += `</div>`;
+    return html;
+  }
+
+  /** DeepSeek: total, granted and topped-up balance per currency, and the spend estimate. */
+  function balanceBlock(p, now) {
+    const bal = R.balanceOf(p);
+    if (!bal) return `<div class="note muted">${esc(noLimitsNote(p))}</div>`;
+    const c = cfgOf(p.id);
+    let html = `<div class="bal-grid">`;
+    for (const b of bal.infos) {
+      const low = bal.low === b.currency;
+      html +=
+        `<div class="bal-cur${low ? ' low' : ''}"><div class="k">${esc(tr('bal.total'))} · ${esc(b.currency)}</div>` +
+        `<div class="v">${low ? '⚠ ' : ''}${esc(U.fmtBalance(b.total, b.currency))}</div>` +
+        `<div class="parts"><span>${esc(tr('bal.granted'))} <b>${esc(U.fmtBalance(b.granted, b.currency))}</b></span>` +
+        `<span>${esc(tr('bal.topped'))} <b>${esc(U.fmtBalance(b.toppedUp, b.currency))}</b></span></div></div>`;
+    }
+    // an answer without any currency line ({"is_available": false, "balance_infos": []})
+    if (!bal.infos.length) {
+      html +=
+        `<div class="bal-cur${R.isLow(bal) || !bal.available ? ' low' : ''}"><div class="k">${esc(tr('bal.total'))}</div>` +
+        `<div class="v">${esc(R.noLinesText(bal))}</div><div class="parts"><span>${esc(tr('bal.none'))}</span></div></div>`;
+    }
+    html += `</div>`;
+    const info = [`<span>${esc(tr('bal.at', { t: U.relTime(bal.at, now) }))}</span>`];
+    for (const e of bal.spend || []) {
+      const key = e.period === 'month' ? 'bal.spendMonth' : 'bal.spendDay';
+      info.push(`<span title="${esc(tr('bal.spendTitle'))}">${esc(tr(key, { amount: U.fmtBalance(e.amount, e.currency), window: U.fmtLeft(e.observedMs) }))}</span>`);
+    }
+    if (!(bal.spend || []).length) info.push(`<span title="${esc(tr('bal.spendTitle'))}">${esc(tr('bal.spendNone'))}</span>`);
+    html += `<div class="bal-info">${info.join('')}</div>`;
+    const warn = [];
+    if (R.isLow(bal)) warn.push(tr('bal.lowLong', { amount: U.fmtBalance(c.balanceAlertBelow, bal.low) }));
+    if (!bal.available) warn.push(tr('bal.unavailable'));
+    if (warn.length) html += `<div class="note">${esc(warn.join(' · '))}</div>`;
     return html;
   }
 
@@ -541,7 +584,8 @@
       if (keyed) html += keyRows(p, c);
       else if (p.id === 'qwen') html += qwenRow(p, c);
       else html += row(esc(tr('ag.login')), esc(connectText(p)), connectBtn(p, { always: true }));
-      if (hasApi) html += rowT('ag.api', sw(`data-prov="${p.id}" data-key="useApi"`, c.useApi !== false));
+      // DeepSeek's API is its balance, not a limit
+      if (hasApi) html += rowT('ag.api', sw(`data-prov="${p.id}" data-key="useApi"`, c.useApi !== false), p.id === 'deepseek' ? esc(tr('ag.api.deepseek')) : undefined);
       if (p.id === 'antigravity') html += agyRow(p, c);
       if (p.id === 'claude') {
         const fableOn = !FABLE_IDS.some((id) => hidden.includes(id));
@@ -559,6 +603,7 @@
       // Antigravity, MiniMax and Z.AI have no logs to read
       if (U.hasTokens(p.id)) html += agentForm(p, c);
       if (p.id === 'qwen') html += `<div class="note muted">${esc(p.logFiles ? tr('ag.qwenNote') : tr('qwen.recording'))}</div>`;
+      if (p.id === 'deepseek' && !p.logFiles) html += `<div class="note muted">${esc(tr('bal.usageNoneLong'))}</div>`;
       const facts = [
         U.hasTokens(p.id) ? tr('ag.logFiles', { n: p.logFiles || 0 }) : null,
         p.limitsAt && p.id !== 'antigravity' ? tr('ag.limitsAt', { t: U.relTime(p.limitsAt) }) : null,
@@ -587,16 +632,38 @@
     return row(esc(tr('ag.agyPath')), esc(text), btns);
   }
 
-  /** MiniMax / Z.AI: the API key and the platform (region) it belongs to. */
+  /** MiniMax / Z.AI / DeepSeek: the API key (MiniMax and Z.AI: and the platform it belongs
+   *  to). The page never holds a saved key, only its masked form ("sk-…f3a9"): a new one
+   *  replaces it, the remove button deletes it. */
   function keyRows(p, c) {
+    const mask = c.apiKeyMask || '';
+    const ph = mask ? tr('ag.apiKey.saved', { mask }) : tr('ag.apiKey.ph');
+    const clear = mask ? `<button class="btn sm" data-act="key-clear" data-prov="${p.id}">${esc(tr('ag.apiKey.clear'))}</button>` : '';
+    let html = row(
+      esc(tr('ag.apiKey')),
+      esc(tr(`ag.apiKey.${p.id}`)),
+      `<div class="keybox"><input class="inp key" type="password" autocomplete="off" spellcheck="false" data-prov="${p.id}" data-key="apiKey" value="" placeholder="${esc(ph)}" aria-label="${esc(tr('ag.apiKey'))}"/>${clear}</div>`,
+    );
+    if (p.id === 'deepseek') return html + balanceAlertRows(p, c);
     const region = c.region === 'china' ? 'china' : 'global';
     const opts = ['global', 'china'].map((r) => `<option value="${r}" ${r === region ? 'selected' : ''}>${esc(tr(`region.${r}`))}</option>`).join('');
+    return html + row(esc(tr('ag.region')), esc(tr('ag.region.sub')), `<select class="inp sel" data-prov="${p.id}" data-key="region">${opts}</select>`);
+  }
+
+  /** DeepSeek: the optional low-balance warning (amount in the chosen currency). */
+  function balanceAlertRows(p, c) {
+    const cur = c.balanceAlertCurrency || '';
+    const known = ((p.balance && p.balance.infos) || []).map((b) => b.currency);
+    const list = ['', ...new Set(['CNY', 'USD', ...known, ...(cur ? [cur] : [])])];
+    const opts = list.map((v) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(v || tr('ag.balCur.auto'))}</option>`).join('');
+    const below = Number(c.balanceAlertBelow) >= 0 ? Number(c.balanceAlertBelow) : 10;
     return (
-      row(
-        esc(tr('ag.apiKey')),
-        esc(tr(`ag.apiKey.${p.id}`)),
-        `<input class="inp key" type="password" autocomplete="off" spellcheck="false" data-prov="${p.id}" data-key="apiKey" value="${esc(c.apiKey || '')}" placeholder="${esc(tr('ag.apiKey.ph'))}"/>`,
-      ) + row(esc(tr('ag.region')), esc(tr('ag.region.sub')), `<select class="inp sel" data-prov="${p.id}" data-key="region">${opts}</select>`)
+      rowT('ag.balAlert', sw(`data-prov="${p.id}" data-key="balanceAlert"`, !!c.balanceAlert)) +
+      rowT(
+        'ag.balBelow',
+        `<input class="inp num" type="number" min="0" step="1" data-prov="${p.id}" data-key="balanceAlertBelow" value="${below}" aria-label="${esc(tr('ag.balBelow'))}"/> ` +
+          `<select class="inp sel cur" data-prov="${p.id}" data-key="balanceAlertCurrency" aria-label="${esc(tr('ag.balCur'))}">${opts}</select>`,
+      )
     );
   }
 
@@ -614,7 +681,8 @@
   /** Extra log folders, token budgets and a custom command (agents with logs). */
   function agentForm(p, c) {
     let html = `<div class="form2">`;
-    const wslEx = `\\\\wsl.localhost\\Ubuntu\\home\\me\\.${p.id === 'claude' ? 'claude' : p.id}`;
+    // DeepSeek Harness keeps its data in ~/.dsh
+    const wslEx = `\\\\wsl.localhost\\Ubuntu\\home\\me\\.${p.id === 'deepseek' ? 'dsh' : p.id}`;
     html += `<label class="full">${esc(tr('ag.extra'))} <small>${esc(tr('ag.extra.sub', { ex: wslEx }))}</small><textarea class="inp" data-prov="${p.id}" data-key="extraPaths" spellcheck="false">${esc(c.extraPaths || '')}</textarea></label>`;
     html += `<div class="hint">${esc(tr('ag.budget'))}</div>`;
     html += `<label>${esc(tr('ag.b5h'))}<input class="inp num" type="number" min="0" step="100000" data-prov="${p.id}" data-key="budget5h" value="${Number(c.budget5h) || 0}"/></label>`;
@@ -975,6 +1043,10 @@
         }
         break;
       }
+      case 'key-clear':
+        await set({ providers: { [el.dataset.prov]: { apiKey: '' } } });
+        api.refresh();
+        break;
       case 'qwen-auto':
         await set({ providers: { qwen: { logPath: '' } } });
         api.refresh();
@@ -1032,6 +1104,8 @@
       set({ providers: { claude: { hiddenWindows: [...hidden] } } });
     }
     else if (el.dataset.prov) {
+      // an emptied key field changes nothing (the remove button deletes a key)
+      if (el.dataset.key === 'apiKey' && !String(val).trim()) return;
       const done = set({ providers: { [el.dataset.prov]: { [el.dataset.key]: typeof val === 'string' ? val.trim() : val } } });
       // a new key or region is worth asking about right away
       if (['apiKey', 'region'].includes(el.dataset.key)) Promise.resolve(done).then(() => api.refresh());

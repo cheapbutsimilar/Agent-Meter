@@ -762,7 +762,7 @@ fn old_settings_files_get_the_new_agents() {
     let s = Settings::from_value(Some(
         json!({ "v": 3, "providers": { "claude": { "enabled": true } } }),
     ));
-    for id in ["minimax", "zai", "qwen"] {
+    for id in ["minimax", "zai", "qwen", "deepseek"] {
         let c = s.provider(id);
         assert!(c.enabled);
         assert_eq!(c.region, "global");

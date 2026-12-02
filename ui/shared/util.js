@@ -17,12 +17,22 @@
     minimax: { id: 'minimax', name: 'MiniMax', product: 'MiniMax (M Plan)', color: 'var(--c-minimax)', tokens: false },
     zai: { id: 'zai', name: 'Z.AI', product: 'Z.AI GLM Coding Plan', color: 'var(--c-zai)', tokens: false },
     qwen: { id: 'qwen', name: 'Qwen', product: 'Qwen Code', color: 'var(--c-qwen)' },
+    deepseek: { id: 'deepseek', name: 'DeepSeek', product: 'DeepSeek (API · Harness)', color: 'var(--c-deepseek)' },
   };
   AGENTS.antigravity.tokens = false;
   /** Stacking order for charts (adjacent colors validated for color-vision deficiency). */
-  const STACK_ORDER = ['gemini', 'claude', 'grok', 'codex', 'antigravity', 'qwen', 'minimax', 'zai'];
+  const STACK_ORDER = ['gemini', 'claude', 'grok', 'codex', 'antigravity', 'qwen', 'minimax', 'zai', 'deepseek'];
   /** Agents with local token logs (Antigravity, MiniMax and Z.AI only report limits). */
   const hasTokens = (id) => !AGENTS[id] || AGENTS[id].tokens !== false;
+  /** DeepSeek without any DeepSeek Harness logs: only its balance is known, no usage. */
+  const balanceOnly = (p) => !!p && p.id === 'deepseek' && !p.logFiles && !((p.tokens || {}).week);
+
+  /** "CNY 110.00": a balance amount with its currency code (never converted). */
+  function fmtBalance(amount, currency) {
+    const v = Number(amount) || 0;
+    const digits = Math.abs(v) >= 100000 ? 0 : 2;
+    return `${currency || ''} ${v.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })}`.trim();
+  }
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -244,6 +254,8 @@
     AGENTS,
     STACK_ORDER,
     hasTokens,
+    balanceOnly,
+    fmtBalance,
     esc,
     fmtInt,
     fmtNum,

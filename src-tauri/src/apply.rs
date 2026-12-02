@@ -52,7 +52,8 @@ pub fn update_settings(app: &AppHandle, patch: Value) -> Value {
     if has("providers") || has("pollApiSec") {
         st.send_usage(UsageCmd::Refresh { force: true });
     }
-    let v = serde_json::to_value(&next).unwrap_or(Value::Null);
+    // API keys stay on the Rust side: the windows only get their masked form
+    let v = next.for_ui();
     let _ = app.emit("settings", v.clone());
     menu::refresh_tray(app);
     v

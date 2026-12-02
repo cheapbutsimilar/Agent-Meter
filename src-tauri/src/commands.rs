@@ -22,7 +22,8 @@ pub fn app_init(app: AppHandle, window: WebviewWindow, st: State<AppState>) -> V
     let (_, band, _) = screen_geometry(&app);
     json!({
         "window": window.label(),
-        "settings": st.settings(),
+        // API keys stay on the Rust side: the windows only get their masked form
+        "settings": st.settings().for_ui(),
         "usage": usage,
         "system": lock(&st.last_system).clone(),
         "platform": std::env::consts::OS,

@@ -94,6 +94,48 @@ pub struct CommandLimits {
     pub plan: Option<String>,
 }
 
+/// One currency of a prepaid account balance (DeepSeek), as the provider reports it.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct BalanceInfo {
+    /// "CNY", "USD", …
+    pub currency: String,
+    pub total: f64,
+    /// Free credit granted by the platform (part of `total`).
+    pub granted: f64,
+    /// Credit paid for (part of `total`).
+    pub topped_up: f64,
+}
+
+/// Spend estimated from how the balance went down between readings. Only an estimate:
+/// it misses spending hidden behind a top-up, and counts expired grants as spend.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct SpendEstimate {
+    pub currency: String,
+    /// "day" (last 24 h) or "month" (last 30 days).
+    pub period: String,
+    pub amount: f64,
+    /// How long the readings behind it actually cover (ms): the observation window.
+    pub observed_ms: i64,
+}
+
+/// A prepaid account balance reading (DeepSeek `/user/balance`).
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Balance {
+    pub at: i64,
+    /// The platform's own verdict: enough balance left for API calls.
+    pub available: bool,
+    pub infos: Vec<BalanceInfo>,
+    /// Snapshot only: the currency whose total is under the configured warning amount.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub low: Option<String>,
+    /// Snapshot only: spend estimated from balance changes.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub spend: Vec<SpendEstimate>,
+}
+
 /// Per-provider state that survives restarts.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -122,6 +164,16 @@ pub struct ProviderState {
     /// left anything to count lately (Qwen).
     #[serde(default)]
     pub installed: bool,
+    /// The last good account balance reading (DeepSeek).
+    #[serde(default)]
+    pub balance: Option<Balance>,
+    /// Recent `(ts, total)` balance readings per currency, for the spend estimate.
+    #[serde(default)]
+    pub balance_samples: BTreeMap<String, Vec<(i64, f64)>>,
+    /// Which API key `balance` and `balance_samples` belong to: a short SHA-256 fingerprint
+    /// (never the key). Another key means another account, so the readings start over.
+    #[serde(default)]
+    pub balance_key: Option<String>,
 }
 
 impl ProviderState {

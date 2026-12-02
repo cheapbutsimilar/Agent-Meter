@@ -91,6 +91,14 @@ const QWEN: &[(&str, Price)] = &[
     ("qwen-turbo", p(0.05, 0.20, 0.05, 0.01)),
 ];
 
+// DeepSeek: pay-as-you-go list prices (standard hours; the off-peak discount is not
+// modelled). `input` is a cache miss; DeepSeek lists no cache-write price, so writes are
+// billed as input. Older ids (deepseek-chat, deepseek-reasoner) are left unpriced.
+const DEEPSEEK: &[(&str, Price)] = &[
+    ("v4-pro", p(1.32, 3.96, 1.32, 0.044)),
+    ("flash", p(0.30, 1.20, 0.30, 0.006)),
+];
+
 /// Price for a model id as it appears in the logs (date suffixes and dots are fine).
 pub fn price(provider: &str, model: &str) -> Option<Price> {
     let m = model.to_ascii_lowercase().replace(['.', '_'], "-");
@@ -100,6 +108,7 @@ pub fn price(provider: &str, model: &str) -> Option<Price> {
         "gemini" => GEMINI,
         "grok" => GROK,
         "qwen" => QWEN,
+        "deepseek" => DEEPSEEK,
         _ => return None,
     };
     table
@@ -146,6 +155,17 @@ mod tests {
         assert_eq!(price("grok", "grok-code-fast-1").unwrap().output, 1.5);
         assert_eq!(price("qwen", "qwen3-coder-plus").unwrap().input, 1.0);
         assert_eq!(price("qwen", "qwen3-coder-flash").unwrap().output, 1.5);
+        assert_eq!(
+            price("deepseek", "deepseek-v4.1-flash:cloud")
+                .unwrap()
+                .cache_read,
+            0.006
+        );
+        assert_eq!(price("deepseek", "deepseek-v4-pro").unwrap().output, 3.96);
+        assert!(
+            price("deepseek", "deepseek-chat").is_none(),
+            "old ids stay unpriced"
+        );
         assert!(price("claude", "<synthetic>").is_none());
         assert!(price("unknown", "gpt-5").is_none());
     }

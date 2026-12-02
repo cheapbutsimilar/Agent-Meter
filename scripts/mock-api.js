@@ -153,6 +153,30 @@
         },
         history: history(600_000, 1.0),
       },
+      {
+        // a prepaid balance (CNY and USD) plus DeepSeek Harness logs
+        id: 'deepseek', name: 'DeepSeek', enabled: true, plan: null, source: 'none', detected: true, logFiles: 3, limitsAt: null,
+        windows: [],
+        balance: {
+          at: now - 2 * MIN, available: true,
+          infos: [
+            { currency: 'CNY', total: 86.4, granted: 10, toppedUp: 76.4 },
+            { currency: 'USD', total: 3.5, granted: 0, toppedUp: 3.5 },
+          ],
+          spend: [
+            { currency: 'CNY', period: 'day', amount: 4.82, observedMs: 23 * HOUR },
+            { currency: 'CNY', period: 'month', amount: 23.6, observedMs: 12 * DAY },
+          ],
+        },
+        tokens: {
+          today: 1_240_000, last5h: 610_000, week: 5_100_000, costToday: 0.42, cost5h: 0.2, costWeek: 1.9, cost30d: 6.3, unpricedWeek: 0,
+          lastEventAt: now - 14 * MIN,
+          models: [{ name: 'deepseek-v4.1-flash', w: 4_300_000, cost: 1.2 }, { name: 'deepseek-v4-pro', w: 800_000, cost: 0.7 }],
+          projects: [{ name: 'shop-api', w: 5_100_000, cost: 1.9 }],
+          heatmap: heatmap(60_000),
+        },
+        history: history(700_000, 0.3),
+      },
     ],
   };
 
@@ -175,9 +199,11 @@
       antigravity: provider({ antigravityPath: '' }),
       grok: provider({ useApi: false, budget5h: 1_000_000 }),
       // newer agents stay out of the README screenshots unless asked for (?agents=…)
-      minimax: provider({ visible: false, apiKey: 'mm-demo-key', region: 'global' }),
-      zai: provider({ visible: false, apiKey: 'zai-demo-key', region: 'global' }),
+      // the app never sends keys to its windows, only their masked form
+      minimax: provider({ visible: false, apiKey: '', apiKeyMask: 'mm…demo', region: 'global' }),
+      zai: provider({ visible: false, apiKey: '', apiKeyMask: 'za…demo', region: 'global' }),
       qwen: provider({ visible: false, logPath: '' }),
+      deepseek: provider({ visible: false, apiKey: '', apiKeyMask: 'sk-…f3a9', balanceAlert: true, balanceAlertBelow: 20, balanceAlertCurrency: '' }),
     },
   };
   const qs = new URLSearchParams(location.search);
@@ -229,6 +255,14 @@
     }),
     setSettings: async (patch) => {
       settings = merge(JSON.parse(JSON.stringify(settings)), patch);
+      // like the app: a key typed in is kept out of what the windows see, only its mask stays
+      for (const [id, c] of Object.entries(settings.providers)) {
+        const sent = ((patch.providers || {})[id] || {}).apiKey;
+        if (sent === undefined) continue;
+        const k = String(sent).trim();
+        c.apiKeyMask = !k ? '' : k.length < 12 ? '••••' : `${k.startsWith('sk-') ? 'sk-' : k.slice(0, 2)}…${k.slice(-4)}`;
+        c.apiKey = '';
+      }
       emit('settings', settings);
       if (bc) bc.postMessage({ type: 'settings', data: settings });
       return settings;
