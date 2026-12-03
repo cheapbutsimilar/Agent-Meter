@@ -12,6 +12,8 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::{AppHandle, Manager, Wry};
 
 const TRAY_ID: &str = "agentmeter";
+/// What the tray menu was last built for (language, strip, docked, widget visible).
+static TRAY_SIG: std::sync::Mutex<Option<(bool, bool, bool, bool)>> = std::sync::Mutex::new(None);
 
 fn item(app: &AppHandle, id: &str, label: &str) -> tauri::Result<MenuItem<Wry>> {
     MenuItem::with_id(app, id, label, true, None::<&str>)
@@ -144,6 +146,9 @@ pub fn widget_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
 }
 
 pub fn handle_menu(app: &AppHandle, id: &str) {
+    // A click flips a check mark in the tray menu by itself, even when the setting ends
+    // up unchanged (e.g. "Strip" while already a strip): rebuild it on the next refresh.
+    *lock(&TRAY_SIG) = None;
     let st = app.state::<AppState>();
     if let Some(page) = id.strip_prefix("page:") {
         open_dashboard(app, Some(page.to_string()));
@@ -195,7 +200,9 @@ pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
         // macOS menu bar items open their menu on a click; on Windows a left click
         // toggles the dashboard and the menu is on the right button
         .show_menu_on_left_click(cfg!(target_os = "macos"))
-        .on_menu_event(|app, e| handle_menu(app, e.id().as_ref()))
+        // No .on_menu_event here: Tauri adds a tray's menu handler to the app-wide list,
+        // next to the one in lib.rs, so every click (tray or widget menu) ran twice and
+        // each toggle flipped back to where it was.
         .on_tray_icon_event(|tray, e| {
             if let TrayIconEvent::Click {
                 button: MouseButton::Left,
@@ -217,11 +224,28 @@ pub fn refresh_tray(app: &AppHandle) {
     let Some(tray) = app.tray_by_id(TRAY_ID) else {
         return;
     };
-    if let Ok(m) = tray_menu(app) {
-        let _ = tray.set_menu(Some(m));
-    }
     let st = app.state::<AppState>();
     let s = st.settings();
+    // Rebuild the menu only when something it shows changed, not on every usage poll:
+    // each build takes fresh item ids, and Windows menu ids are 16-bit, so after a day
+    // or so of polling the ids would wrap and clicks would stop matching any item.
+    let sig = (
+        crate::i18n::en(app),
+        s.is_strip(),
+        s.docked,
+        s.widget_visible,
+    );
+    // (the lock is never held across set_menu: that waits for the main thread, which
+    // may be in here too, coming from a menu click)
+    let changed = lock(&TRAY_SIG).replace(sig) != Some(sig);
+    if changed {
+        match tray_menu(app) {
+            Ok(m) => {
+                let _ = tray.set_menu(Some(m));
+            }
+            Err(_) => *lock(&TRAY_SIG) = None,
+        }
+    }
     let usage = lock(&st.last_usage).clone();
     let mut max: Option<f64> = None;
     let mut lines = vec!["AgentMeter".to_string()];
