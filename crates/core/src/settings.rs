@@ -15,7 +15,8 @@ pub const PROVIDER_IDS: [&str; 9] = [
     "qwen",
     "deepseek",
 ];
-pub const SETTINGS_VERSION: u32 = 3;
+/// v4 adds the `guard` block (defaults apply to older files; nothing to migrate).
+pub const SETTINGS_VERSION: u32 = 4;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
@@ -173,6 +174,98 @@ impl Default for Theme {
     }
 }
 
+/// The Claude Code guard (`agentmeter hook pre-tool`): how the PreToolUse hook reacts when a
+/// limit is nearly used up. It only ever looks at heavy tool calls, and by default it only
+/// warns; blocking is opt-in (`mode: "block"`, or the hook's `--strict` flag).
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct GuardSettings {
+    /// Off: the hook lets everything through without a word.
+    pub enabled: bool,
+    /// "warn" (let the call through with a one-line warning) or "block" (deny it).
+    pub mode: String,
+    /// Used % at which a heavy call gets a warning.
+    pub warn_percent: f64,
+    /// Used % at which a heavy call is critical: blocked in "block" mode, warned otherwise.
+    pub max_percent: f64,
+    /// Also critical when the forecast says the limit is reached within this many minutes
+    /// (and before the window resets). 0 turns the forecast rule off.
+    pub min_minutes: f64,
+    /// Tool names the guard never judges (exact, or with a trailing `*`: "mcp__*").
+    pub allow_tools: Vec<String>,
+}
+
+impl Default for GuardSettings {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            mode: "warn".into(),
+            warn_percent: 80.0,
+            max_percent: 95.0,
+            min_minutes: 10.0,
+            allow_tools: vec![],
+        }
+    }
+}
+
+impl GuardSettings {
+    pub fn blocks(&self) -> bool {
+        self.mode == "block"
+    }
+
+    /// Read the block field by field: a missing or malformed field keeps its default, so
+    /// nothing written here can make the rest of the settings fail to load.
+    pub fn from_value(v: &Value) -> Self {
+        let mut g = Self::default();
+        let Some(o) = v.as_object() else { return g };
+        if let Some(b) = o.get("enabled").and_then(Value::as_bool) {
+            g.enabled = b;
+        }
+        if let Some(m) = o.get("mode").and_then(Value::as_str) {
+            g.mode = m.trim().to_ascii_lowercase();
+        }
+        let num = |k: &str| o.get(k).and_then(Value::as_f64);
+        if let Some(x) = num("warnPercent") {
+            g.warn_percent = x;
+        }
+        if let Some(x) = num("maxPercent") {
+            g.max_percent = x;
+        }
+        if let Some(x) = num("minMinutes") {
+            g.min_minutes = x;
+        }
+        if let Some(list) = o.get("allowTools").and_then(Value::as_array) {
+            g.allow_tools = list
+                .iter()
+                .filter_map(|t| t.as_str().map(String::from))
+                .collect();
+        }
+        g.sanitize();
+        g
+    }
+
+    pub fn sanitize(&mut self) {
+        if self.mode != "block" {
+            self.mode = "warn".into(); // anything unknown is the mode that never blocks
+        }
+        self.max_percent = clamp_or(self.max_percent, 1.0, 100.0, 95.0);
+        self.warn_percent = clamp_or(self.warn_percent, 1.0, 100.0, 80.0).min(self.max_percent);
+        self.min_minutes = clamp_or(self.min_minutes, 0.0, 24.0 * 60.0, 10.0);
+        self.allow_tools = std::mem::take(&mut self.allow_tools)
+            .into_iter()
+            .map(|t| t.trim().chars().take(128).collect::<String>())
+            .filter(|t| !t.is_empty())
+            .take(64)
+            .collect();
+    }
+}
+
+impl<'de> Deserialize<'de> for GuardSettings {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        Ok(Self::from_value(&Value::deserialize(d)?))
+    }
+}
+
 fn is_hex_color(s: &str) -> bool {
     s.len() == 7 && s.starts_with('#') && s[1..].bytes().all(|b| b.is_ascii_hexdigit())
 }
@@ -256,6 +349,8 @@ pub struct Settings {
     pub poll_logs_sec: u64,
     pub poll_api_sec: u64,
     pub providers: BTreeMap<String, ProviderConfig>,
+    /// The Claude Code guard hook (`agentmeter hook pre-tool`).
+    pub guard: GuardSettings,
 }
 
 impl Default for Settings {
@@ -311,6 +406,7 @@ impl Default for Settings {
             poll_logs_sec: 15,
             poll_api_sec: 180,
             providers,
+            guard: GuardSettings::default(),
         }
     }
 }
@@ -471,6 +567,7 @@ impl Settings {
         if !(0.8..=1.5).contains(&self.scale) {
             self.scale = 1.0;
         }
+        self.guard.sanitize();
         self.poll_logs_sec = self.poll_logs_sec.clamp(5, 600);
         self.poll_api_sec = self.poll_api_sec.clamp(60, 3600);
         self.alert_thresholds.retain(|t| *t > 0.0 && *t <= 100.0);
@@ -611,6 +708,58 @@ mod tests {
             "C:\\agy\\agy.exe"
         );
         assert!(s.provider("antigravity").enabled);
+    }
+
+    #[test]
+    fn guard_defaults_and_old_or_broken_files() {
+        // files from before the guard existed load as they did, with the guard only warning
+        let old = Settings::from_value(Some(json!({ "v": 3, "mode": "taskbar" })));
+        assert_eq!(old.mode, "taskbar");
+        assert_eq!(old.v, SETTINGS_VERSION);
+        assert_eq!(old.guard, GuardSettings::default());
+        assert!(old.guard.enabled && !old.guard.blocks());
+
+        let s = Settings::from_value(Some(json!({ "guard": {
+            "mode": "BLOCK", "maxPercent": 90, "minMinutes": 15,
+            "allowTools": ["Bash", " ", 7, "mcp__*"]
+        } })));
+        assert!(s.guard.blocks());
+        assert_eq!((s.guard.max_percent, s.guard.min_minutes), (90.0, 15.0));
+        assert_eq!(s.guard.warn_percent, 80.0, "missing fields keep defaults");
+        assert_eq!(s.guard.allow_tools, vec!["Bash", "mcp__*"]);
+
+        // a mangled guard block never takes the rest of the settings down with it
+        for bad in [
+            json!("block"),
+            json!(null),
+            json!([1, 2]),
+            json!({ "enabled": "yes", "mode": 3, "maxPercent": "high", "allowTools": "Bash" }),
+        ] {
+            let s = Settings::from_value(Some(json!({ "mode": "taskbar", "guard": bad })));
+            assert_eq!(s.mode, "taskbar", "the other settings survive");
+            assert_eq!(s.guard, GuardSettings::default());
+        }
+        // an unknown mode is the one that never blocks; thresholds stay in range and ordered
+        let s = Settings::from_value(Some(json!({ "guard": {
+            "mode": "strictest", "maxPercent": 500, "warnPercent": 300, "minMinutes": -4
+        } })));
+        assert_eq!(s.guard.mode, "warn");
+        assert_eq!((s.guard.warn_percent, s.guard.max_percent), (100.0, 100.0));
+        assert_eq!(s.guard.min_minutes, 0.0);
+        let s = Settings::from_value(Some(
+            json!({ "guard": { "warnPercent": 90, "maxPercent": 70 } }),
+        ));
+        assert_eq!((s.guard.warn_percent, s.guard.max_percent), (70.0, 70.0));
+
+        // the dashboard's partial updates leave the guard alone, and can change it
+        let m = s.merged(&json!({ "opacity": 0.5 }));
+        assert_eq!(m.guard, s.guard);
+        let m = s.merged(&json!({ "guard": { "mode": "block" } }));
+        assert!(m.guard.blocks());
+        assert_eq!(m.guard.max_percent, 70.0);
+        let v = serde_json::to_value(&m).unwrap();
+        assert_eq!(v["guard"]["maxPercent"], json!(70.0));
+        assert_eq!(v["guard"]["allowTools"], json!([]));
     }
 
     #[test]
