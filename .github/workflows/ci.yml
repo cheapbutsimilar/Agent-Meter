@@ -23,6 +23,8 @@ jobs:
         run: node scripts/check-i18n.js
       - name: Widget renderer (DeepSeek balance states)
         run: node --test scripts/render-balance.test.js
+      - name: Widget renderer (mood preview reaches the widget)
+            run: node --test scripts/render-fx-preview.test.js
 
   # The whole app (Tauri shell included) has to build, lint and test on both desktops it ships for.
   desktop:
