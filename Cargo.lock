@@ -13,6 +13,7 @@ name = "agentmeter"
 version = "0.2.37"
 dependencies = [
  "agentmeter-antigravity",
+ "agentmeter-cli",
  "agentmeter-core",
  "arboard",
  "base64 0.22.1",
