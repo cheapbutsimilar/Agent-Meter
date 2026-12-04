@@ -1,0 +1,24 @@
+[package]
+name = "agentmeter-cli"
+description = "AgentMeter for Claude Code: status line, guard hook and MCP server on the app's local data"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "agentmeter_cli"
+
+# The app's own executable (`agentmeter`) runs the same commands; this is the build without
+# the desktop app around it. Two binaries of one name can't share a workspace's target folder.
+[[bin]]
+name = "agentmeter-cli"
+path = "src/main.rs"
+
+[dependencies]
+agentmeter-core = { path = "../core" }
+serde_json = "1"
+sys-locale = "0.3"
+ureq = { version = "2", default-features = false, features = ["tls", "native-certs", "gzip"] }
+
+[dev-dependencies]
+tempfile = "3"

@@ -46,6 +46,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "agentmeter-cli"
+version = "0.2.37"
+dependencies = [
+ "agentmeter-core",
+ "serde_json",
+ "sys-locale",
+ "tempfile",
+ "ureq",
+]
+
+[[package]]
 name = "agentmeter-core"
 version = "0.2.37"
 dependencies = [
