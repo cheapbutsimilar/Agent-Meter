@@ -21,6 +21,7 @@ Windows 작업표시줄 · Mac 메뉴 막대 · 바탕화면에서 바로 보는
 [위젯](#위젯) &nbsp;·&nbsp;
 [대시보드](#대시보드) &nbsp;·&nbsp;
 [작동 방식](#사용량을-읽는-방법) &nbsp;·&nbsp;
+[Claude Code 연동](#claude-code-연동) &nbsp;·&nbsp;
 [FAQ](#자주-묻는-질문) &nbsp;·&nbsp;
 [개발](#개발)
 
@@ -165,6 +166,40 @@ AgentMeter는 서버가 없습니다. 모든 데이터는 **내 컴퓨터의 로
 { "plan": "SuperGrok", "windows": [ { "label": "5H", "usedPercent": 42, "resetsAt": "2026-11-17T12:00:00Z" } ] }
 ```
 
+## Claude Code 연동
+
+위젯은 한도를 나에게 보여 줍니다. 앱 실행 파일은 같은 숫자를 Claude Code에도 보여 줄 수 있어서, 에이전트가 자기 남은 예산을 보고 스스로 판단할 수 있습니다. 세 명령 모두 위젯과 같은 계산을 쓰고 같은 로컬 데이터를 읽습니다.
+
+- **상태줄(statusline).** `agentmeter statusline` 은 Claude Code 상태줄에 넣을 한 줄을 출력합니다. 예: `5h 78% ↻15:40 · wk 23% · $4.2 today`. AgentMeter 캐시만 읽고(네트워크 없음), 데이터가 없어도 항상 종료 코드 0으로 끝납니다. tmux · waybar · Starship용 `--json` 도 있습니다.
+- **가드 훅.** `agentmeter hook pre-tool` 은 PreToolUse 훅입니다. 한도가 가까울 때 무거운 작업(서브에이전트, 오래 걸리는 빌드 · 테스트 명령, 대량 쓰기) 앞에서 나와 에이전트에게 한 줄 경고를 덧붙입니다. **기본값은 절대 차단하지 않습니다.** 엄격 모드는 직접 켜야 합니다(`--strict`, 또는 AgentMeter 설정의 `guard.mode: "block"`). 켜면 호출을 거부하면서 사유와 대안(예: *이 창은 12분 뒤 리셋됩니다 — 기다리거나, 가벼운 모델로 전환하세요*)을 함께 알려 줍니다.
+- **MCP 서버.** `agentmeter mcp`(stdio)는 에이전트가 부를 수 있는 도구 3개를 줍니다. `usage.status`(창별 사용률 · 리셋 · 소진 예상), `usage.forecast`(소진 속도와 예측, 그 근거), `usage.would_fit`(토큰 · 분 단위로 어림한 작업이 남은 한도에 들어가는지).
+
+`~/.claude/settings.json` 과 MCP 서버 등록:
+
+```json
+{
+  "statusLine": { "type": "command", "command": "agentmeter statusline --ansi" },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Write|Edit|MultiEdit|NotebookEdit|Agent|Task",
+        "hooks": [ { "type": "command", "command": "agentmeter hook pre-tool", "timeout": 10 } ]
+      }
+    ]
+  }
+}
+```
+
+```bash
+claude mcp add --scope user agentmeter -- agentmeter mcp
+```
+
+`agentmeter` 는 설치된 앱의 실행 파일입니다(기본 위치: Windows `%LOCALAPPDATA%\AgentMeter\agentmeter.exe`, Mac `/Applications/AgentMeter.app/Contents/MacOS/agentmeter`). `agentmeter snippet` 을 실행하면 전체 경로가 채워진 설정을 출력합니다. 옵션, 가드의 정확한 판단 기준, 엄격 모드, 각 명령이 읽고 쓰는 것은 [docs/GUARD.md](docs/GUARD.md)(영문)에 있습니다.
+
+- 상태줄과 훅은 로컬 파일만 읽고 네트워크 요청을 하지 않습니다. 훅은 하루 경고 · 차단 횟수를 데이터 폴더의 `guard-state.json` 에만 남깁니다.
+- 앱이 꺼져 있으면 숫자는 마지막으로 저장된 값입니다. `agentmeter refresh` 는 앱의 폴링과 똑같은 수집(로컬 로그 + 위 표의 공식 엔드포인트)을 한 번 실행하고, `statusline --refresh` 나 MCP 도구 호출은 캐시가 없거나 오래됐을 때 이를 백그라운드로 시작합니다. `AGENTMETER_OFFLINE=1` 이면 어떤 명령도 네트워크를 쓰지 않습니다.
+- 훅은 입력을 읽지 못하거나 데이터가 없거나 내부 오류가 나도 호출을 허용하고 종료 코드 0으로 끝납니다. 훅 때문에 작업이 막히지 않습니다.
+
 ## 자주 묻는 질문
 
 <details>
@@ -248,10 +283,12 @@ crates/core/       수집 로직 (OS 의존 없음, 단위 테스트)
 crates/antigravity/  Windows용 Antigravity 한도 수집 (ConPTY, 서명 확인, 격리된 프로필)
   usage/           Claude · Codex · Gemini · Antigravity · Grok · MiniMax · Z.AI · Qwen · DeepSeek 수집기, 예측, 사용량 장부
   pricing.rs       모델별 API 가격      settings.rs  설정 스키마 · 검증 · 마이그레이션
+  guard.rs         상태줄 · 가드 훅 · MCP 도구가 함께 쓰는 한도 판단
 src-tauri/         창 배치 · 멀티 모니터 · 작업표시줄 고정 · 단축키 · 트레이 게이지 · 알림 · 자동 업데이트
 ui/widget/         위젯 창
 ui/dashboard/      대시보드
 ui/shared/         tokens.css(디자인 토큰), theme.js(테마 엔진), render.js(위젯 렌더러), util.js, logos.js
+crates/cli/        Claude Code용 `agentmeter` 명령줄: 상태줄 · 가드 훅 · MCP 서버 (docs/GUARD.md)
 crates/devserver/  브라우저 미리보기 서버
 scripts/           mock-api.js(데모 데이터), preview.js(README 이미지), make-icons.py(아이콘)
 docs/screenshots/  README 이미지. demo-gif.js(데모 GIF) · strip-duo.js: 실제 위젯 UI를 렌더링 (화면 녹화가 아닌 재현)

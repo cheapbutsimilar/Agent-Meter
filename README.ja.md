@@ -24,6 +24,7 @@ Windows のタスクバー、Mac のメニューバー、デスクトップで�
 [インストール](#インストール) &nbsp;·&nbsp;
 [仕組み](#仕組み) &nbsp;·&nbsp;
 [プライバシー](#プライバシー) &nbsp;·&nbsp;
+[Claude Code 連携](#claude-code-連携) &nbsp;·&nbsp;
 [FAQ](#よくある質問) &nbsp;·&nbsp;
 [開発](#開発)
 
@@ -167,6 +168,36 @@ AgentMeter のサーバーはありません。すべて**お使いのマシン�
 { "plan": "SuperGrok", "windows": [ { "label": "5H", "usedPercent": 42, "resetsAt": "2026-11-17T12:00:00Z" } ] }
 ```
 
+## Claude Code 連携
+
+ウィジェットは上限をあなたに見せます。アプリの実行ファイルは同じ数値を Claude Code にも見せられるので、エージェントが自分の残り予算を見て判断できます。3 つのコマンドはいずれもウィジェットと同じ計算を使い、同じローカルデータを読みます。
+
+- **ステータスライン。** `agentmeter statusline` は Claude Code のステータスライン用の 1 行を出力します。例：`5h 78% ↻15:40 · wk 23% · $4.2 today`。AgentMeter のキャッシュを読むだけで（ネットワークなし）、データがなくても常に終了コード 0 で終わります。tmux・waybar・Starship 向けの `--json` もあります。
+- **ガードフック。** `agentmeter hook pre-tool` は PreToolUse フックです。上限が近いとき、重い処理（サブエージェント、時間のかかるビルドやテストのコマンド、大きな書き込み）の前に、あなたとエージェントの両方に 1 行の警告を加えます。**既定では決してブロックしません。** 厳格モードは自分で有効にします（`--strict`、または AgentMeter の設定で `guard.mode: "block"`）。有効にすると、理由と代替案（例：このウィンドウは 12 分後にリセットされます。待つか、軽いモデルに切り替えてください）を添えて呼び出しを拒否します。
+- **MCP サーバー。** `agentmeter mcp`（stdio）はエージェントが呼べる 3 つのツールを提供します。`usage.status`（ウィンドウごとの使用率・リセット・枯渇予測）、`usage.forecast`（消費ペースと予測、その根拠）、`usage.would_fit`（トークン数や分数で見積もった作業が残りに収まるか）。
+
+`~/.claude/settings.json` と MCP サーバーの登録：
+
+```json
+{
+  "statusLine": { "type": "command", "command": "agentmeter statusline --ansi" },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Write|Edit|MultiEdit|NotebookEdit|Agent|Task",
+        "hooks": [ { "type": "command", "command": "agentmeter hook pre-tool", "timeout": 10 } ]
+      }
+    ]
+  }
+}
+```
+
+```bash
+claude mcp add --scope user agentmeter -- agentmeter mcp
+```
+
+`agentmeter` はインストール済みアプリの実行ファイルです（既定では Windows は `%LOCALAPPDATA%\AgentMeter\agentmeter.exe`、Mac は `/Applications/AgentMeter.app/Contents/MacOS/agentmeter`）。`agentmeter snippet` を実行すると、フルパス入りの設定が出力されます。オプション、ガードの正確な判定基準、厳格モード、各コマンドが読み書きするものは [docs/GUARD.md](docs/GUARD.md)（英語）をご覧ください。ステータスラインとフックはローカルファイルを読むだけで、ネットワークには接続しません。
+
 ## よくある質問
 
 <details>
@@ -252,6 +283,7 @@ ui/widget/         ウィジェットウィンドウ
 ui/dashboard/      ダッシュボード
 ui/update/         「新しいバージョン」ウィンドウ
 ui/shared/         i18n.js（韓国語 / 英語）、tokens.css、theme.js、render.js（ウィジェット描画）、util.js、logos.js
+crates/cli/        Claude Code 向けの `agentmeter` コマンドライン：ステータスライン・ガードフック・MCP サーバー（docs/GUARD.md）
 crates/devserver/  ブラウザープレビューサーバー
 scripts/           mock-api.js（デモデータ）、preview.js（README 画像）、release-notes.js、make-icons.py
 docs/screenshots/  README 画像。demo-gif.js（デモ GIF）と strip-duo.js が実際のウィジェット UI から描画します（録画ではなく再現）

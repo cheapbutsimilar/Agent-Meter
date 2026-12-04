@@ -24,6 +24,7 @@ right in your Windows taskbar, your Mac menu bar or on your desktop.
 [Install](#install) &nbsp;·&nbsp;
 [How it works](#how-it-works) &nbsp;·&nbsp;
 [Privacy](#privacy) &nbsp;·&nbsp;
+[Claude Code](#claude-code-integration) &nbsp;·&nbsp;
 [FAQ](#faq) &nbsp;·&nbsp;
 [Development](#development)
 
@@ -200,6 +201,49 @@ the official limits.
 { "plan": "SuperGrok", "windows": [ { "label": "5H", "usedPercent": 42, "resetsAt": "2026-11-17T12:00:00Z" } ] }
 ```
 
+## Claude Code integration
+
+The widget shows the limits to you. The app's executable can also show them to Claude Code, so the agent sees
+its own budget and can act on it. All three commands use the same calculation as the widget and read the same
+local data.
+
+- **Status line.** `agentmeter statusline` prints one line for Claude Code's status line, such as
+  `5h 78% ↻15:40 · wk 23% · $4.2 today`. It only reads AgentMeter's cache (no network), always exits 0, and has
+  `--json` for tmux, waybar or Starship.
+- **Guard hook.** `agentmeter hook pre-tool` is a PreToolUse hook. Before a heavy step near a limit (a
+  subagent, a long build or test command, a large write) it adds a one-line warning for you and for the agent.
+  **It never blocks by default.** Strict mode is opt-in (`--strict`, or `guard.mode: "block"` in AgentMeter's
+  settings): then the call is denied with the reason and what to do instead, such as *this window resets in
+  12m — wait for it, or switch to a lighter model*.
+- **MCP server.** `agentmeter mcp` (stdio) gives the agent three tools: `usage.status` (used %, reset and ETA
+  per window), `usage.forecast` (burn rate and forecast, with the evidence) and `usage.would_fit` (whether work
+  of so many tokens or minutes still fits).
+
+In `~/.claude/settings.json`, then the MCP server:
+
+```json
+{
+  "statusLine": { "type": "command", "command": "agentmeter statusline --ansi" },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Write|Edit|MultiEdit|NotebookEdit|Agent|Task",
+        "hooks": [ { "type": "command", "command": "agentmeter hook pre-tool", "timeout": 10 } ]
+      }
+    ]
+  }
+}
+```
+
+```bash
+claude mcp add --scope user agentmeter -- agentmeter mcp
+```
+
+`agentmeter` stands for the installed app's executable (by default `%LOCALAPPDATA%\AgentMeter\agentmeter.exe`
+on Windows, `/Applications/AgentMeter.app/Contents/MacOS/agentmeter` on a Mac). `agentmeter snippet` prints this
+configuration with the full path filled in. Options, the exact rules of the guard, strict mode and what each
+command reads and writes are in [docs/GUARD.md](docs/GUARD.md).
+
 ## FAQ
 
 <details>
@@ -292,11 +336,13 @@ crates/core/       collectors and logic (no OS dependencies, unit-tested)
 crates/antigravity/  native Windows Antigravity quota collection (ConPTY, signature check, isolated profile)
   usage/           Claude · Codex · Gemini · Antigravity · Grok · MiniMax · Z.AI · Qwen · DeepSeek collectors, forecasts, the usage ledger
   pricing.rs       API prices per model      settings.rs  settings schema, validation, migrations
+  guard.rs         the limit reading behind the status line, the guard hook and the MCP tools
 src-tauri/         windows, multi-monitor, taskbar docking, shortcuts, tray gauge, notifications, updates
 ui/widget/         the widget window
 ui/dashboard/      the dashboard
 ui/update/         the "new version" window
 ui/shared/         i18n.js (Korean/English), tokens.css, theme.js, render.js (widget renderer), util.js, logos.js
+crates/cli/        the `agentmeter` command line for Claude Code: status line, guard hook, MCP server (docs/GUARD.md)
 crates/devserver/  the browser preview server
 scripts/           mock-api.js (demo data), preview.js (README images), release-notes.js, make-icons.py
 docs/screenshots/  README images; demo-gif.js (demo GIF) and strip-duo.js render them from the real widget UI (reproductions, not recordings)
