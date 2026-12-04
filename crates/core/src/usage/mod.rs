@@ -17,13 +17,13 @@ use crate::settings::Settings;
 use crate::time::DAY;
 use common::*;
 use files::{Cursor, FileCursors};
-use ledger::{HistoryDay, Ledger, LedgerData, TokenStats};
+use ledger::{HistoryDay, Ledger, LedgerData, LedgerTotals, TokenStats};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-pub use common::{Env, Http, HttpResponse, NoHttp, UsageWindow};
+pub use common::{Env, Http, HttpResponse, NoHttp, RateBasis, UsageWindow};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -70,7 +70,24 @@ struct CacheFile {
     provider_state: BTreeMap<String, ProviderState>,
 }
 
+/// The cache file without what a reader doesn't need: no file cursors, no single events.
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+struct CacheTotals {
+    v: u32,
+    saved_at: i64,
+    ledger: LedgerTotals,
+    provider_state: BTreeMap<String, ProviderState>,
+}
+
 const CACHE_VERSION: u32 = 2;
+
+/// What a cache file holds, as a snapshot (see [`UsageService::read_cache`]).
+pub struct CachedSnapshot {
+    pub snapshot: Snapshot,
+    /// When the cache was written (None: no usable cache).
+    pub saved_at: Option<i64>,
+}
 
 pub struct RefreshResult {
     pub snapshot: Snapshot,
@@ -98,6 +115,10 @@ pub struct UsageService {
     env: Env,
     http: Box<dyn Http>,
     last_save: i64,
+    /// When the cache file that `load` read was written (None: nothing usable was read).
+    cache_saved_at: Option<i64>,
+    /// False when only the totals were read from the cache (`read_cache` without events).
+    has_events: bool,
 }
 
 impl UsageService {
@@ -137,6 +158,8 @@ impl UsageService {
             env,
             http,
             last_save: 0,
+            cache_saved_at: None,
+            has_events: true,
         }
     }
 
@@ -158,6 +181,44 @@ impl UsageService {
         self.cursors.load(data.cursors);
         for (id, st) in data.provider_state {
             self.states.insert(id, st);
+        }
+        self.cache_saved_at = Some(data.saved_at);
+    }
+
+    /// The snapshot a cache file holds as of `now`: what the app shows from its last save
+    /// before the first refresh, for readers that never collect themselves (the `agentmeter`
+    /// CLI). Nothing is asked over the network and nothing is written.
+    ///
+    /// Without `events` the single usage events, most of the file, are skipped: limits,
+    /// forecasts and daily totals are all there, but figures counted from single events
+    /// (rolling 5 h / 7 day tokens, breakdowns, `window_tokens`, budget estimates) are not.
+    /// That is several times faster, for a status line that runs every few seconds.
+    pub fn read_cache(
+        path: &Path,
+        env: Env,
+        settings: &Settings,
+        now: i64,
+        events: bool,
+    ) -> CachedSnapshot {
+        let mut svc = Self::new(None, env, Box::new(NoHttp), now);
+        if events {
+            svc.cache_path = Some(path.to_path_buf());
+            svc.load();
+            svc.cache_path = None; // a reader never saves
+        } else if let Some(data) = std::fs::read(path)
+            .ok()
+            .and_then(|b| serde_json::from_slice::<CacheTotals>(&b).ok())
+            .filter(|d| d.v == CACHE_VERSION)
+        {
+            if svc.ledger.load_totals(data.ledger) {
+                svc.has_events = false;
+                svc.states.extend(data.provider_state);
+                svc.cache_saved_at = Some(data.saved_at);
+            }
+        }
+        CachedSnapshot {
+            snapshot: svc.snapshot(settings, now),
+            saved_at: svc.cache_saved_at,
         }
     }
 
@@ -291,6 +352,15 @@ impl UsageService {
                 let mut windows = apply_resets(windows, now);
                 for w in windows.iter_mut() {
                     enrich_window(w, st.samples.get(&w.id), now);
+                    // tokens counted here since the window began (not for model-specific
+                    // windows, whose share of the tokens the ledger doesn't split out)
+                    let began = w
+                        .window_minutes
+                        .zip(w.resets_at)
+                        .filter(|_| self.has_events)
+                        .filter(|(m, _)| *m > 0 && !w.minor && w.source != "estimate")
+                        .map(|(m, reset)| reset - m * 60_000);
+                    w.window_tokens = began.map(|from| self.ledger.sum(id, from, i64::MAX));
                 }
                 let tokens = self.ledger.stats(id, now);
                 let detected = !windows.is_empty()

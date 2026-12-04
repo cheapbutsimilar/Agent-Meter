@@ -36,6 +36,7 @@
     openDataDir: () => invoke('open_data_dir'),
     openUrl: (url) => invoke('open_url', { url }),
     memeSound: () => invoke('meme_sound'),
+    fxPreview: (provider, kind, source) => invoke('fx_preview', { provider, kind, source }),
     receiptCopyPng: (png) => invoke('receipt_copy_png', { png }),
     receiptSavePng: (png) => invoke('receipt_save_png', { png }),
     qwenPick: () => invoke('qwen_pick'),

@@ -24,6 +24,7 @@
 [安装](#安装) &nbsp;·&nbsp;
 [工作原理](#工作原理) &nbsp;·&nbsp;
 [隐私](#隐私) &nbsp;·&nbsp;
+[Claude Code 集成](#claude-code-集成) &nbsp;·&nbsp;
 [常见问题](#常见问题) &nbsp;·&nbsp;
 [开发](#开发)
 
@@ -167,6 +168,36 @@ AgentMeter 没有服务器。所有数据都读取自**你本机上的日志文�
 { "plan": "SuperGrok", "windows": [ { "label": "5H", "usedPercent": 42, "resetsAt": "2026-11-17T12:00:00Z" } ] }
 ```
 
+## Claude Code 集成
+
+小组件把额度展示给你看。应用的可执行文件还能把同样的数字展示给 Claude Code，让代理看到自己剩余的预算并据此判断。三个命令都使用与小组件相同的计算，读取相同的本地数据。
+
+- **状态栏。** `agentmeter statusline` 为 Claude Code 的状态栏输出一行，例如 `5h 78% ↻15:40 · wk 23% · $4.2 today`。它只读取 AgentMeter 的缓存（不联网），即使没有数据也始终以退出码 0 结束。另有供 tmux、waybar、Starship 使用的 `--json`。
+- **守卫钩子。** `agentmeter hook pre-tool` 是一个 PreToolUse 钩子。当额度接近上限时，在重型操作（子代理、耗时的构建或测试命令、大量写入）之前，为你和代理各加一行警告。**默认绝不拦截。** 严格模式需要自行开启（`--strict`，或在 AgentMeter 设置中写入 `guard.mode: "block"`）。开启后会拒绝该调用，并给出原因和替代方案（例如：此窗口将在 12 分钟后重置，请等待或切换到更轻量的模型）。
+- **MCP 服务器。** `agentmeter mcp`（stdio）为代理提供三个工具：`usage.status`（各窗口的使用率、重置时间和耗尽预测）、`usage.forecast`（消耗速度与预测及其依据）、`usage.would_fit`（按 token 数或分钟数估算的任务是否还放得下）。
+
+`~/.claude/settings.json` 以及 MCP 服务器的注册：
+
+```json
+{
+  "statusLine": { "type": "command", "command": "agentmeter statusline --ansi" },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Write|Edit|MultiEdit|NotebookEdit|Agent|Task",
+        "hooks": [ { "type": "command", "command": "agentmeter hook pre-tool", "timeout": 10 } ]
+      }
+    ]
+  }
+}
+```
+
+```bash
+claude mcp add --scope user agentmeter -- agentmeter mcp
+```
+
+`agentmeter` 指已安装应用的可执行文件（默认位置：Windows 为 `%LOCALAPPDATA%\AgentMeter\agentmeter.exe`，Mac 为 `/Applications/AgentMeter.app/Contents/MacOS/agentmeter`）。运行 `agentmeter snippet` 会输出已填好完整路径的配置。选项、守卫的精确判定规则、严格模式以及各命令读写的内容，见 [docs/GUARD.md](docs/GUARD.md)（英文）。状态栏和钩子只读取本地文件，不发起任何网络请求。
+
 ## 常见问题
 
 <details>
@@ -252,6 +283,7 @@ ui/widget/         小组件窗口
 ui/dashboard/      仪表板
 ui/update/         “新版本”窗口
 ui/shared/         i18n.js（韩文 / 英文）、tokens.css、theme.js、render.js（小组件渲染）、util.js、logos.js
+crates/cli/        面向 Claude Code 的 `agentmeter` 命令行：状态栏、守卫钩子、MCP 服务器（docs/GUARD.md）
 crates/devserver/  浏览器预览服务器
 scripts/           mock-api.js（演示数据）、preview.js（README 图片）、release-notes.js、make-icons.py
 docs/screenshots/  README 图片；demo-gif.js（演示 GIF）和 strip-duo.js 从真实的小组件界面渲染（是复现，不是录屏）

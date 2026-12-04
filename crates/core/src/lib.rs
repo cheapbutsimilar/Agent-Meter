@@ -5,7 +5,10 @@
 //!   with burn-rate forecasts.
 //! * [`pricing`] – public API list prices used for the cost estimate.
 //! * [`settings`] – persisted user settings.
+//! * [`guard`] – "how close is this agent to its limit": the one reading behind the
+//!   `agentmeter` CLI's status line, PreToolUse hook and MCP server.
 
+pub mod guard;
 pub mod pricing;
 pub mod settings;
 pub mod time;

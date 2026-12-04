@@ -102,6 +102,16 @@ pub struct LedgerData {
     pub pending: BTreeMap<String, i64>,
 }
 
+/// The part of [`LedgerData`] that is quick to read: the totals, without the events (which
+/// are most of a cache file and are skipped, not built, when this is what is asked for).
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct LedgerTotals {
+    pub v: u32,
+    pub daily: BTreeMap<String, BTreeMap<String, DayTotals>>,
+    pub last_event_at: BTreeMap<String, i64>,
+}
+
 const LEDGER_VERSION: u32 = 2;
 
 #[derive(Debug)]
@@ -411,6 +421,17 @@ impl Ledger {
         self.daily = data.daily.into_iter().collect();
         self.last_event_at = data.last_event_at.into_iter().collect();
         self.pending = data.pending;
+        true
+    }
+
+    /// Load the totals only, for reading: today's and the past days' figures are there,
+    /// anything counted from single events (rolling sums, breakdowns) is not.
+    pub fn load_totals(&mut self, data: LedgerTotals) -> bool {
+        if data.v != LEDGER_VERSION {
+            return false;
+        }
+        self.daily = data.daily.into_iter().collect();
+        self.last_event_at = data.last_event_at.into_iter().collect();
         true
     }
 }

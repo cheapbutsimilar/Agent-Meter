@@ -533,6 +533,127 @@ fn forecast_from_samples() {
 }
 
 #[test]
+fn forecast_names_its_evidence() {
+    use agentmeter_core::usage::common::{enrich_window, ProviderState};
+    let now = 10 * 24 * 60 * MIN;
+    let mut st = ProviderState::default();
+    for (ago, pct) in [(60, 40.0), (40, 50.0), (20, 60.0), (0, 70.0)] {
+        st.record_sample("5h", now - ago * MIN, pct);
+    }
+    let mut w = UsageWindow::new("5h", "5H", 70.0, Some(now + 120 * MIN), "api").minutes(300);
+    enrich_window(&mut w, st.samples.get("5h"), now);
+    let b = w.rate_basis.clone().unwrap();
+    assert_eq!(
+        (b.method.as_str(), b.samples, b.span_minutes),
+        ("samples", 4, 60)
+    );
+    // no readings: the average since the window began (3 of its 5 hours), and it says so
+    let mut w = UsageWindow::new("5h", "5H", 30.0, Some(now + 120 * MIN), "api").minutes(300);
+    enrich_window(&mut w, None, now);
+    assert_eq!(w.rate_per_hour, Some(10.0));
+    let b = w.rate_basis.clone().unwrap();
+    assert_eq!(
+        (b.method.as_str(), b.samples, b.span_minutes),
+        ("pace", 0, 180)
+    );
+    // no rate, no evidence; and none of it is written for windows that have none
+    let mut est = UsageWindow::new("5h", "5H", 50.0, None, "estimate").minutes(300);
+    enrich_window(&mut est, None, now);
+    assert!(est.rate_basis.is_none());
+    let v = serde_json::to_value(&est).unwrap();
+    assert!(v.get("rateBasis").is_none() && v.get("windowTokens").is_none());
+    // caches written before these fields existed still load
+    let old: UsageWindow = serde_json::from_value(
+        json!({ "id": "5h", "label": "5H", "usedPercent": 12.0, "resetsAt": null, "source": "api" }),
+    )
+    .unwrap();
+    assert!(old.rate_basis.is_none() && old.window_tokens.is_none());
+}
+
+#[test]
+fn cache_is_readable_without_collecting() {
+    use agentmeter_core::usage::CachedSnapshot;
+    let f = fixture();
+    let now = f.now;
+    let cache = f.home.join("cache").join("usage-cache.json");
+    let s = settings(json!({}));
+    let mut svc = UsageService::new(Some(cache.clone()), env(&f.home), Box::new(NoHttp), now);
+    let live = svc.refresh(&s, false, now).snapshot;
+    // a Claude limit reading whose 5-hour window began 3 hours ago
+    svc.state_mut("claude").limits = Some(Limits {
+        at: now - MIN,
+        windows: vec![
+            UsageWindow::new("5h", "5H", 42.0, Some(now + 120 * MIN), "api").minutes(300),
+        ],
+    });
+    let live_claude_week = live.providers[0].tokens.week;
+    assert!(live_claude_week > 0);
+    svc.save(now, true);
+    let saved = fs::read(&cache).unwrap();
+
+    let read = |events| UsageService::read_cache(&cache, env(&f.home), &s, now, events);
+    // everything read: the snapshot the app itself would show from this cache
+    let CachedSnapshot {
+        snapshot: full,
+        saved_at,
+    } = read(true);
+    assert_eq!(saved_at, Some(now));
+    let claude = &full.providers[0];
+    assert_eq!(claude.tokens.week, live_claude_week);
+    assert_eq!(claude.tokens.today, live.providers[0].tokens.today);
+    let w = &claude.windows[0];
+    assert_eq!((w.used_percent, w.rate_per_hour), (42.0, Some(14.0)));
+    let in_window = w
+        .window_tokens
+        .expect("tokens counted since the window began");
+    assert!(in_window > 0 && in_window <= live_claude_week);
+
+    // the quick read: the same limits, forecast and day totals, nothing counted per event
+    let CachedSnapshot {
+        snapshot: quick,
+        saved_at,
+    } = read(false);
+    assert_eq!(saved_at, Some(now));
+    let q = &quick.providers[0];
+    assert_eq!(q.windows[0].used_percent, 42.0);
+    assert_eq!(q.windows[0].rate_per_hour, w.rate_per_hour);
+    assert_eq!(q.windows[0].eta, w.eta);
+    assert_eq!(q.windows[0].rate_basis, w.rate_basis);
+    assert_eq!(
+        q.windows[0].window_tokens, None,
+        "unknown, rather than a wrong zero"
+    );
+    assert_eq!(q.tokens.today, claude.tokens.today);
+    assert_eq!(q.tokens.cost_today, claude.tokens.cost_today);
+    assert_eq!(q.tokens.cost30d, claude.tokens.cost30d);
+    assert_eq!(q.tokens.week, 0);
+    assert!(q.detected);
+    // Codex's limits too: the same windows, but for the tokens counted in them
+    let mut codex_full = full.providers[1].windows.clone();
+    assert!(codex_full.iter().all(|w| w.window_tokens.is_some()));
+    codex_full.iter_mut().for_each(|w| w.window_tokens = None);
+    assert_eq!(quick.providers[1].windows, codex_full);
+
+    // reading never writes, and a missing or broken cache is an empty snapshot
+    assert_eq!(fs::read(&cache).unwrap(), saved);
+    for events in [true, false] {
+        let none =
+            UsageService::read_cache(&f.home.join("nope.json"), env(&f.home), &s, now, events);
+        assert_eq!(none.saved_at, None);
+        assert!(none.snapshot.providers.iter().all(|p| p.windows.is_empty()));
+    }
+    fs::write(&cache, b"{ broken").unwrap();
+    assert_eq!(read(false).saved_at, None);
+    fs::write(&cache, json!({ "v": 1, "savedAt": 5 }).to_string()).unwrap();
+    assert_eq!(
+        read(false).saved_at,
+        None,
+        "an older cache format is not half-read"
+    );
+    assert_eq!(read(true).saved_at, None);
+}
+
+#[test]
 fn csv_export_lists_days() {
     let f = fixture();
     let mut svc = UsageService::new(None, env(&f.home), Box::new(NoHttp), f.now);

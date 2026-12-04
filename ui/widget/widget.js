@@ -128,6 +128,15 @@
     if (o && o.system) render();
   });
   api.on('event', (ev) => {
+    if (ev && ev.type === 'preview') {
+      // Settings → Display's preview buttons: play the reaction they stepped to (this
+      // window keeps its own renderer state, so it has to be started here too)
+      if (R.previewPlay(ev.source, ev.provider, ev.kind)) {
+        render();
+        clearTimeout(moodTimer);
+        moodTimer = setTimeout(render, R.MOOD_MS + 60);
+      }
+    }
     if (ev && ev.type === 'fx') {
       S.fx = ev.fx;
       render();

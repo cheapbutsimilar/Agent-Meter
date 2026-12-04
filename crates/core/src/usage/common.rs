@@ -16,6 +16,18 @@ fn is_false(b: &bool) -> bool {
     !*b
 }
 
+/// What a window's burn rate was worked out from (the evidence behind the forecast).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct RateBasis {
+    /// "samples" (recent readings of this window) or "pace" (the average since it began).
+    pub method: String,
+    /// Readings used (0 for "pace").
+    pub samples: u32,
+    /// Minutes the readings span (for "pace": minutes since the window began).
+    pub span_minutes: i64,
+}
+
 /// One rate-limit window (e.g. Claude's 5-hour window) as shown in the UI.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -46,6 +58,13 @@ pub struct UsageWindow {
     /// The forecast says the limit is reached before the window resets.
     #[serde(default, skip_serializing_if = "is_false")]
     pub exhaust_before_reset: bool,
+    /// What `rate_per_hour` was worked out from.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rate_basis: Option<RateBasis>,
+    /// Snapshot only: weighted tokens counted on this computer since the window began
+    /// (what turns "this many tokens" into "this many percent").
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub window_tokens: Option<i64>,
 }
 
 impl UsageWindow {
@@ -70,6 +89,8 @@ impl UsageWindow {
             rate_per_hour: None,
             eta: None,
             exhaust_before_reset: false,
+            rate_basis: None,
+            window_tokens: None,
         }
     }
 
@@ -209,6 +230,7 @@ pub fn enrich_window(w: &mut UsageWindow, samples: Option<&Vec<(i64, f64)>>, now
         return;
     }
     let mut rate = None;
+    let mut basis = None;
     if let Some(v) = samples {
         // only observations after the most recent drop (a reset) belong to this window
         let mut start = 0;
@@ -230,6 +252,11 @@ pub fn enrich_window(w: &mut UsageWindow, samples: Option<&Vec<(i64, f64)>>, now
             let dt_h = (last.0 - first.0) as f64 / HOUR as f64;
             if dt_h >= 10.0 / 60.0 {
                 rate = Some(((last.1 - first.1) / dt_h).max(0.0));
+                basis = Some(RateBasis {
+                    method: "samples".into(),
+                    samples: recent.len() as u32,
+                    span_minutes: (last.0 - first.0) / MIN,
+                });
             }
         }
     }
@@ -238,11 +265,17 @@ pub fn enrich_window(w: &mut UsageWindow, samples: Option<&Vec<(i64, f64)>>, now
             let hours = el * len as f64 / HOUR as f64;
             if hours >= 0.25 {
                 rate = Some(w.used_percent / hours);
+                basis = Some(RateBasis {
+                    method: "pace".into(),
+                    samples: 0,
+                    span_minutes: (hours * 60.0) as i64,
+                });
             }
         }
     }
     let Some(rate) = rate else { return };
     w.rate_per_hour = Some((rate * 10.0).round() / 10.0);
+    w.rate_basis = basis;
     if rate > 0.05 {
         let eta = now + ((100.0 - w.used_percent) / rate * HOUR as f64) as i64;
         w.eta = Some(eta);

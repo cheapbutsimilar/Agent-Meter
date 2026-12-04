@@ -13,6 +13,7 @@ name = "agentmeter"
 version = "0.2.37"
 dependencies = [
  "agentmeter-antigravity",
+ "agentmeter-cli",
  "agentmeter-core",
  "arboard",
  "base64 0.22.1",
@@ -43,6 +44,17 @@ dependencies = [
  "serde_json",
  "tempfile",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "agentmeter-cli"
+version = "0.2.37"
+dependencies = [
+ "agentmeter-core",
+ "serde_json",
+ "sys-locale",
+ "tempfile",
+ "ureq",
 ]
 
 [[package]]
