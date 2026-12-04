@@ -11,6 +11,8 @@
 
 ## 다음 버전
 
+- 설정 → 디스플레이의 표정 미리보기(찔러보기 · 조우)를 누르면, 대시보드 안의 작은 카드뿐 아니라 화면에 떠 있는 위젯 카드에서도 같은 반응이 바로 재생돼요
+
 - Claude Code가 자기 한도를 직접 볼 수 있게 됐어요. 앱 실행 파일에 명령이 생겼어요: `agentmeter statusline`(Claude Code 상태줄에 `5h 78% ↻15:40 · wk 23% · $4.2 today` 한 줄), `agentmeter hook pre-tool`(가드 훅), `agentmeter mcp`(MCP 서버). 위젯과 같은 숫자를 쓰고, 설정 방법은 `docs/GUARD.md` 에 있어요
 - 가드 훅은 한도가 가까울 때 무거운 작업(서브에이전트 · 긴 빌드 · 대량 쓰기) 앞에서 한 줄로 경고만 해요. 기본값은 절대 막지 않고, 엄격 모드(`--strict` 또는 설정의 `guard.mode: "block"`)를 직접 켰을 때만 사유와 대안을 알려 주며 차단해요
 - MCP 도구 3개(`usage.status` · `usage.forecast` · `usage.would_fit`)로 에이전트가 남은 한도, 소진 예상, "이 작업이 들어가는지"를 물어볼 수 있어요

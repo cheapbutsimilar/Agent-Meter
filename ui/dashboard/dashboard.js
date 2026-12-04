@@ -975,8 +975,12 @@
         // repertoire's next kind, so every one of them can be seen
         const first = R.shownProviders(S.usage, ui.previewSettings || S.settings)[0];
         if (!first) break;
-        const kind = el.dataset.act === 'fx-poke' ? R.previewPoke(first.id) : R.previewEncounter(first.id);
+        const src = el.dataset.act === 'fx-poke' ? 'poke' : 'enc';
+        const kind = src === 'poke' ? R.previewPoke(first.id) : R.previewEncounter(first.id);
         toast(tr('toast.fx', { name: tr(`fx.${kind}`) }));
+        // the floating widget is its own window with its own renderer state: send it the
+        // kind this press landed on, so the reaction also plays where the user is looking
+        api.fxPreview(first.id, kind, src).catch(() => {});
         const t0 = Date.now();
         const tick = () => {
           drawPreviews();

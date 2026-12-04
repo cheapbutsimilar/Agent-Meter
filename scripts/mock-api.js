@@ -314,6 +314,11 @@
     openDataDir: () => {},
     openUrl: () => {},
     memeSound: async () => {},
+    // the widget frame is a separate document in the preview too: hand the reaction over the
+    // same BroadcastChannel the settings use, as the app's window event does
+    fxPreview: (provider, kind, source) => {
+      if (bc) bc.postMessage({ type: 'preview', provider, kind, source });
+    },
     receiptCopyPng: async () => {},
     receiptSavePng: async () => 'C:\\Users\\me\\Downloads\\AgentMeter-receipt.png',
     qwenPick: async () => null,
@@ -334,6 +339,9 @@
 
   if (bc) {
     bc.onmessage = ({ data: msg }) => {
+      if (msg && msg.type === 'preview') {
+        emit('event', { type: 'preview', provider: msg.provider, kind: msg.kind, source: msg.source });
+      }
       if (msg && msg.type === 'settings') {
         settings = msg.data;
         if (pinnedMode) settings.mode = pinnedMode;

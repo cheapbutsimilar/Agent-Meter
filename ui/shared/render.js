@@ -294,6 +294,17 @@
     startEncounter(id, now, kind);
     return kind;
   }
+  /** Play one named reaction on this window. The settings page's preview buttons step
+   *  through the repertoire in their own window and send the kind they landed on, so the
+   *  floating widget can play that very moment instead of stepping through its own list. */
+  function previewPlay(src, id, kind, now = Date.now()) {
+    if (!id || !kind) return false;
+    const known = src === 'enc' ? kind === 'chaos' || ENCOUNTERS.some((e) => e.id === kind) : POKES.some((p) => p.id === kind);
+    if (!known) return false;
+    moodFx.chaos = null;
+    moodFx.mood = null;
+    return src === 'enc' ? startEncounter(id, now, kind) : startMood('poke', id, now, kind);
+  }
   /** Older names, kept for scripts: chaos, and a random click reaction. */
   function previewChaos(id, now = Date.now()) {
     return startChaos(id, now);
@@ -527,6 +538,7 @@
     previewMood,
     previewPoke,
     previewEncounter,
+    previewPlay,
     chaosNext,
     fxNext,
     POKES,

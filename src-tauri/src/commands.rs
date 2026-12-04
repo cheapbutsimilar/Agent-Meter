@@ -8,7 +8,7 @@ use agentmeter_core::settings::{Pos, CAN_DOCK};
 use agentmeter_core::time::now_ms;
 use serde_json::{json, Value};
 use std::time::Duration;
-use tauri::{AppHandle, Manager, PhysicalPosition, State, WebviewWindow};
+use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, State, WebviewWindow};
 use tauri_plugin_opener::OpenerExt;
 
 #[tauri::command]
@@ -226,6 +226,21 @@ pub fn open_url(app: AppHandle, url: String) {
     }
 }
 
+/// The Settings → Display preview buttons (fx-poke / fx-enc) play a reaction in the
+/// dashboard. The floating widget is a separate window with its own renderer state, so the
+/// same reaction is started there through this command — otherwise pressing a button only
+/// changes the small preview card inside the dashboard and the widget on screen stays still.
+#[tauri::command]
+pub fn fx_preview(app: AppHandle, provider: String, kind: String, source: String) {
+    let Some(w) = app.get_webview_window(WIDGET) else {
+        return; // the widget is hidden: nothing to play it on
+    };
+    let _ = w.emit(
+        "event",
+        json!({ "type": "preview", "provider": provider, "kind": kind, "source": source }),
+    );
+}
+
 /// A short system sound for the widget's meme bubble (Korean UI). Played natively so the
 /// webview's autoplay rules never swallow it.
 #[tauri::command]
@@ -400,6 +415,7 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static 
         open_data_dir,
         open_url,
         meme_sound,
+        fx_preview,
         quit_app,
         update_check,
         update_install,
