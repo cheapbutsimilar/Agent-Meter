@@ -189,7 +189,7 @@ already saved**.
   it the same way Claude Code does and saves it back to the same file. It does this because Claude Code sessions
   inside the Claude desktop app don't refresh that file. Other CLIs' tokens are read-only.
 - The only network requests go to the endpoints in the table, the Claude login refresh (`platform.claude.com`),
-  the exchange rate for KRW display (`open.er-api.com`), and update checks (GitHub Releases).
+  the exchange rate for KRW display (`open.er-api.com`, or `allratestoday.com` when that fails), and update checks (GitHub Releases).
 - MiniMax, Z.AI and DeepSeek API keys are kept in AgentMeter's settings file on this computer and are only sent to their official endpoints above. The app's windows never receive a key: they only see a masked form such as `sk-…f3a9`, and keys are never logged.
 
 ### Custom command
