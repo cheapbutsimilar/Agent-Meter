@@ -1,5 +1,6 @@
 //! USD → KRW rate for showing costs in won. Fetched from open.er-api.com (free, no key)
 //! twice a day and cached in the data folder; a rate set in the settings wins over it.
+//! When open.er-api.com fails, a second keyless source with the same response shape is tried.
 
 use crate::state::{read_json, AppState};
 use agentmeter_core::time::now_ms;
@@ -8,7 +9,10 @@ use std::sync::Mutex;
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager};
 
-const URL: &str = "https://open.er-api.com/v6/latest/USD";
+const URLS: [&str; 2] = [
+    "https://open.er-api.com/v6/latest/USD",
+    "https://allratestoday.com/api/open/latest/USD",
+];
 const EVERY: Duration = Duration::from_secs(12 * 3600);
 const STALE_MS: i64 = 12 * 3600 * 1000;
 
@@ -32,11 +36,24 @@ fn store(app: &AppHandle, krw: f64, at: i64) {
 }
 
 fn fetch() -> Result<f64, String> {
+    let mut first_err = None;
+    for url in URLS {
+        match fetch_from(url) {
+            Ok(krw) => return Ok(krw),
+            Err(e) => {
+                first_err.get_or_insert(e);
+            }
+        }
+    }
+    Err(first_err.unwrap_or_default())
+}
+
+fn fetch_from(url: &str) -> Result<f64, String> {
     let body = ureq::AgentBuilder::new()
         .timeout(Duration::from_secs(15))
         .try_proxy_from_env(true)
         .build()
-        .get(URL)
+        .get(url)
         .call()
         .map_err(|e| e.to_string())?
         .into_string()

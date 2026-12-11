@@ -157,7 +157,7 @@ AgentMeter のサーバーはありません。すべて**お使いのマシン�
 
 - **テレメトリ、分析、アカウントは一切ありません。** 使用履歴はお使いのコンピューターにのみ残ります。
 - ログイントークンは上記の公式エンドポイントにのみ送信されます。Antigravity のログインは公式 CLI が自身で管理し、AgentMeter はその認証情報を読みません。Claude Code のトークンが期限切れになると、AgentMeter は Claude Code と同じ方法で更新し、同じファイルに保存し直します。これは、Claude デスクトップアプリ内の Claude Code セッションがそのファイルを更新しないためです。他の CLI のトークンは読み取り専用です。
-- ネットワーク通信は、表のエンドポイント、Claude のログイン更新（`platform.claude.com`）、KRW 表示用の為替レート（`open.er-api.com`）、アップデート確認（GitHub Releases）のみです。
+- ネットワーク通信は、表のエンドポイント、Claude のログイン更新（`platform.claude.com`）、KRW 表示用の為替レート（`open.er-api.com`、失敗時は `allratestoday.com`）、アップデート確認（GitHub Releases）のみです。
 - MiniMax・Z.AI・DeepSeek の API キーはこのコンピューターの AgentMeter 設定ファイルにのみ保存され、上記の公式エンドポイントにのみ送信されます。アプリの画面にはキーを渡さず、`sk-…f3a9` のようなマスク表示のみで、ログにも残しません。
 
 ### カスタムコマンド
