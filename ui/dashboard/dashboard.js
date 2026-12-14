@@ -124,6 +124,12 @@
     return `<span title="${esc(tr('pace.title', { el, used: Math.round(w.usedPercent) }))}">${tr('pace.text', { el, verdict })}</span>`;
   }
 
+  /** Severity marks: the same 24-grid stroke set as the rest of the UI (no emoji). */
+  const SEV_ICON = {
+    warn: '<svg class="sev-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 4.2 2.6 17.5A2 2 0 0 0 4.3 20.5h15.4a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0z"/><path d="M12 9.5v4M12 17h.01"/></svg>',
+    crit: '<svg class="sev-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.2 2.5h7.6l5.7 5.7v7.6l-5.7 5.7H8.2l-5.7-5.7V8.2z"/><path d="M12 8v4.5M12 16h.01"/></svg>',
+  };
+
   function limitRow(w, now) {
     const s = S.settings;
     const sev = U.severity(w.usedPercent, s.alertThresholds);
@@ -137,7 +143,7 @@
     else if (w.ratePerHour) info.push(`<span>${esc(tr('lim.rate', { r: w.ratePerHour.toFixed(1) }))}</span>`);
     const pace = paceText(w);
     if (pace) info.push(pace);
-    const icon = sev === 'crit' ? '⛔ ' : sev === 'warn' ? '⚠ ' : '';
+    const icon = SEV_ICON[sev] || '';
     return (
       `<div class="lim"><span class="lb" title="${esc(U.windowName(w))}">${esc(w.label)}</span>${R.meter(w, s, { pace: true })}` +
       `<span class="val sev-${sev}">${icon}${U.fmtPct(val)}<small>${esc(s.valueMode === 'remaining' ? tr('w.left') : tr('w.used'))}</small></span>` +
@@ -261,7 +267,7 @@
       const low = bal.low === b.currency;
       html +=
         `<div class="bal-cur${low ? ' low' : ''}"><div class="k">${esc(tr('bal.total'))} · ${esc(b.currency)}</div>` +
-        `<div class="v">${low ? '⚠ ' : ''}${esc(U.fmtBalance(b.total, b.currency))}</div>` +
+        `<div class="v">${low ? SEV_ICON.warn : ''}${esc(U.fmtBalance(b.total, b.currency))}</div>` +
         `<div class="parts"><span>${esc(tr('bal.granted'))} <b>${esc(U.fmtBalance(b.granted, b.currency))}</b></span>` +
         `<span>${esc(tr('bal.topped'))} <b>${esc(U.fmtBalance(b.toppedUp, b.currency))}</b></span></div></div>`;
     }

@@ -81,3 +81,17 @@ test('the dashboard steps through one kind per press, and hands it over', () => 
   for (let i = 0; i < R.ENCOUNTERS.length + 1; i++) encs.add(R.previewEncounter('claude', at));
   assert.ok(encs.has('chaos'), 'the preview includes chaos, which never comes at random');
 });
+
+test('every mood shows a stroke icon beside the name, never an emoji', () => {
+  const at = Date.now();
+  for (const [src, list] of [['poke', R.POKES], ['enc', R.ENCOUNTERS]]) {
+    for (const m of list) {
+      assert.equal(R.previewPlay(src, 'claude', m.id, at), true);
+      const html = R.widget({ mode: 'floating', usage, settings, now: at + 100 });
+      const mark = /<span class="mo"[^>]*>([\s\S]*?)<\/span>/.exec(html);
+      assert.ok(mark, `${m.id} has its mark`);
+      assert.match(mark[1], /^<svg viewBox="0 0 24 24">[\s\S]+<\/svg>$/, `${m.id} is drawn as an svg`);
+      assert.doesNotMatch(html, /\p{Extended_Pictographic}/u, `${m.id} renders no emoji`);
+    }
+  }
+});

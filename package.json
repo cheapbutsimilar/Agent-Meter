@@ -11,7 +11,8 @@
     "preview": "cargo run -p agentmeter-devserver",
     "screenshots": "node scripts/preview.js",
     "test": "cargo test --workspace",
-    "icons": "python3 scripts/make-icons.py"
+    "icons": "python3 scripts/make-icons.py",
+    "scan:ui": "node scripts/scan-ui.js"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2"

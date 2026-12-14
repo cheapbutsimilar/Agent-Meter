@@ -150,20 +150,34 @@
   const ROLL_GAP = 5000; // fast re-renders (the settings preview) roll at most this often
   /** Click reactions. */
   const POKES = [
-    { id: 'blush', emoji: '😳', keys: ['w.poke.blush'] },
-    { id: 'startle', emoji: '❗', keys: ['w.poke.startle'] },
-    { id: 'tickle', emoji: '🤭', keys: ['w.poke.tickle'] },
-    { id: 'grumble', emoji: '💢', keys: ['w.poke.grumble'] },
-    { id: 'shyheart', emoji: '💗', keys: ['w.poke.shyheart'] },
+    { id: 'blush', keys: ['w.poke.blush'] },
+    { id: 'startle', keys: ['w.poke.startle'] },
+    { id: 'tickle', keys: ['w.poke.tickle'] },
+    { id: 'grumble', keys: ['w.poke.grumble'] },
+    { id: 'shyheart', keys: ['w.poke.shyheart'] },
   ];
   /** Random encounters, each lasting MOOD_MS. Chaos is deliberately missing: it only ever
    *  fires when a limit hits 0% (advanceFx), never at random. */
   const ENCOUNTERS = [
-    { id: 'sleep', emoji: '💤', keys: ['w.enc.sleep', 'w.enc.sleep2'] },
-    { id: 'sweat', emoji: '💦', keys: ['w.enc.sweat', 'w.enc.sweat2'] },
-    { id: 'dizzy', emoji: '💫', keys: ['w.enc.dizzy', 'w.enc.dizzy2'] },
-    { id: 'cheer', emoji: '✨', keys: ['w.enc.cheer', 'w.enc.cheer2'] },
+    { id: 'sleep', keys: ['w.enc.sleep', 'w.enc.sleep2'] },
+    { id: 'sweat', keys: ['w.enc.sweat', 'w.enc.sweat2'] },
+    { id: 'dizzy', keys: ['w.enc.dizzy', 'w.enc.dizzy2'] },
+    { id: 'cheer', keys: ['w.enc.cheer', 'w.enc.cheer2'] },
   ];
+  /** The little mark beside the logo for each mood: one stroke set, drawn on a 24 grid
+   *  like the header icons (ICON), so a mood reads as part of the instrument. */
+  const MOOD_ICON = {
+    blush: '<path d="M7 15l3-6M11.5 15l3-6M16 15l3-6"/>',
+    startle: '<path d="M12 4v10"/><path d="M12 19.5v.01"/>',
+    tickle: '<path d="M3 12c1.5-3 3-3 4.5 0s3 3 4.5 0 3-3 4.5 0 3 3 4.5 0"/>',
+    grumble: '<path d="M4 9h5V4M15 4v5h5M20 15h-5v5M9 20v-5H4"/>',
+    shyheart: '<path d="M12 20s-7.5-4.6-7.5-10A4.2 4.2 0 0 1 12 7.6 4.2 4.2 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/>',
+    sleep: '<path d="M4 6h7l-7 8h7M14 12h6l-6 7h6"/>',
+    sweat: '<path d="M12 3.5s-5.5 6.3-5.5 10.3a5.5 5.5 0 0 0 11 0c0-4-5.5-10.3-5.5-10.3z"/>',
+    dizzy: '<path d="M12 12a1 1 0 0 1 2 0 2 2 0 0 1-4 0 3 3 0 0 1 6 0 4 4 0 0 1-8 0 5 5 0 0 1 10 0"/>',
+    cheer: '<path d="M12 3v5M12 16v5M3 12h5M16 12h5M6.5 6.5l2 2M15.5 15.5l2 2M17.5 6.5l-2 2M8.5 15.5l-2 2"/>',
+  };
+  const moodIcon = (kind) => (MOOD_ICON[kind] ? `<svg viewBox="0 0 24 24">${MOOD_ICON[kind]}</svg>` : '');
   /** What the settings page steps through: the same repertoire plus chaos, which has no
    *  random chance left, so the preview is the one place it can be called up. */
   const PREVIEW_ENCOUNTERS = [{ id: 'chaos' }, ...ENCOUNTERS];
@@ -181,7 +195,7 @@
     }
     return Object.keys(weights)[0];
   }
-  // chaos: {id, at}; mood: {id, at, kind, src: 'poke' | 'enc', emoji, line}.
+  // chaos: {id, at}; mood: {id, at, kind, src: 'poke' | 'enc', line}.
   // The first random encounter waits a full gap after the app starts.
   const moodFx = { chaos: null, mood: null, lastEnc: Date.now(), lastRoll: 0, cycle: { poke: -1, enc: -1 } };
   const chaosSeen = {}; // provider id -> a 0% limit already got its encounter
@@ -199,7 +213,7 @@
     if (!id) return false;
     const list = src === 'poke' ? POKES : ENCOUNTERS;
     const m = (kind && list.find((x) => x.id === kind)) || pickOne(list);
-    moodFx.mood = { id, at: now, kind: m.id, src, emoji: m.emoji, line: pickOne(m.keys) };
+    moodFx.mood = { id, at: now, kind: m.id, src, line: pickOne(m.keys) };
     if (src === 'enc') moodFx.lastEnc = now;
     return true;
   }
@@ -440,7 +454,7 @@
       html += `<div class="ph">`;
       if (o.logo) html += logo(p.id, 18);
       if (o.name) html += `<span class="nm">${esc(p.name)}</span>`;
-      if (mood) html += `<span class="mo" aria-hidden="true" style="animation-delay:-${Math.round(now - mood.at)}ms">${mood.emoji}</span>`;
+      if (mood) html += `<span class="mo" aria-hidden="true" style="animation-delay:-${Math.round(now - mood.at)}ms">${moodIcon(mood.kind)}</span>`;
       if (p.plan) html += `<span class="plan">${esc(p.plan)}</span>`;
       html += `<span class="sp"></span>`;
       if (U.isActive(p, now)) html += `<span class="state live-t"><i class="live"></i>${esc(tr('w.working'))}</span>`;
