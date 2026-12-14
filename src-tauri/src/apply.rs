@@ -49,6 +49,9 @@ pub fn update_settings(app: &AppHandle, patch: Value) -> Value {
             al.disable()
         };
     }
+    if prev.debug_widget_log != next.debug_widget_log {
+        crate::widgetlog::set_setting(next.debug_widget_log);
+    }
     if has("providers") || has("pollApiSec") {
         st.send_usage(UsageCmd::Refresh { force: true });
     }

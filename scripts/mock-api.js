@@ -191,7 +191,7 @@
     theme: { mode: 'dark', preset: 'agentmeter', accent: '', bg: '', fg: '', font: 'system', uiScale: 1 },
     barWidth: 58, stripHeight: 40, cardWidth: 312, cornerRadius: 10, alwaysOnTop: true, lockPosition: false, taskbarOffset: null, floatingPos: null,
     notifications: true, alertThresholds: [80, 95], notifyReset: true, notifyForecast: true, moods: false, planFees: {}, trayGauge: true,
-    launchAtLogin: false, autoUpdate: true, pollLogsSec: 15, pollApiSec: 180,
+    launchAtLogin: false, autoUpdate: true, pollLogsSec: 15, pollApiSec: 180, debugWidgetLog: false,
     providers: {
       claude: provider({}),
       codex: provider({}),

@@ -11,6 +11,7 @@ mod setup;
 mod state;
 mod tray_icon;
 mod updater;
+mod widgetlog;
 mod windows;
 mod workers;
 
@@ -64,6 +65,11 @@ pub fn run() {
             let handle = app.handle().clone();
             let data_dir = app.path().app_data_dir()?;
             let (state, first_run) = AppState::load(data_dir);
+            widgetlog::init(
+                &state.data_dir,
+                state.settings().debug_widget_log,
+                app.package_info().version.to_string(),
+            );
             app.manage(state);
 
             #[cfg(target_os = "macos")]
@@ -89,7 +95,7 @@ pub fn run() {
             workers::spawn_system(handle.clone());
             // setup runs on the main thread, whose message loop the hook needs
             #[cfg(target_os = "windows")]
-            windows::zorder::install();
+            windows::zorder::install(&handle);
             updater::spawn(handle.clone());
             fx::spawn(handle.clone());
             workers::spawn_keeper(handle);

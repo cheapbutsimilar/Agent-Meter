@@ -17,6 +17,7 @@ dependencies = [
  "agentmeter-core",
  "arboard",
  "base64 0.22.1",
+ "chrono",
  "image",
  "serde",
  "serde_json",

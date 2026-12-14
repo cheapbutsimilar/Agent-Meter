@@ -4,7 +4,11 @@
 use crate::http::UreqHttp;
 use crate::i18n::{fmt_left, pick};
 use crate::state::{lock, AlertMemo, AppState, UsageCmd};
-use crate::windows::{keep_on_top, layout_widget, screen_geometry, Rect, WIDGET};
+use crate::widgetlog;
+use crate::windows::{
+    describe, ensure_shown, is_minimized, keep_on_top, layout_widget, misplaced, monitor_rects,
+    screen_geometry, widget_rect, Rect, WIDGET,
+};
 use agentmeter_core::time::now_ms;
 use agentmeter_core::usage::{Env, Snapshot, UsageService};
 use serde_json::json;
@@ -309,10 +313,21 @@ pub fn spawn_system(app: AppHandle) {
 }
 
 // ------------------------------------------------------------------ taskbar keeper
-/// While docked: stay above the taskbar and follow it when the screen layout changes.
+/// Once a second, while the widget is open: put it back if something hid, minimized or moved
+/// it, follow the taskbar and the monitors when the screen layout changes (resolution, DPI,
+/// a monitor plugged in or out, Explorer restarting), and keep it on top. On Windows the
+/// calls that change the window run on the main thread (see `windows::zorder`).
 pub fn spawn_keeper(app: AppHandle) {
+    const MISPLACED_TRIES: u32 = 3;
     thread::spawn(move || {
         let mut last_band: Option<Rect> = None;
+        let mut last_monitors: Option<Vec<Rect>> = None;
+        #[cfg(target_os = "windows")]
+        let mut last_taskbar: isize = 0;
+        let mut gate = widgetlog::Gate::default();
+        // a window manager that keeps the widget off its spot must not get a relayout every
+        // second: a few tries, then wait until it is back in place once
+        let mut misplaced_tries = 0u32;
         loop {
             thread::sleep(Duration::from_millis(1000));
             let Some(win) = app.get_webview_window(WIDGET) else {
@@ -321,14 +336,32 @@ pub fn spawn_keeper(app: AppHandle) {
             };
             let st = app.state::<AppState>();
             let s = st.settings();
-            if lock(&st.drag).is_some() {
+            // being closed (hidden from the menu or the shortcut), or dragged
+            if !s.widget_visible || lock(&st.drag).is_some() {
                 continue;
             }
-            if s.is_docked() {
-                let (_, band, _) = screen_geometry(&app);
+            ensure_shown(&win);
+
+            let mut relayout: Option<&str> = None;
+            let monitors = monitor_rects(&app);
+            if last_monitors.as_ref().is_some_and(|m| *m != monitors) {
+                relayout = Some("display changed");
+            }
+            last_monitors = Some(monitors.clone());
+            #[cfg(target_os = "windows")]
+            {
+                let tb = crate::windows::zorder::taskbar_handle();
+                if tb != last_taskbar && last_taskbar != 0 && tb != 0 {
+                    relayout = Some("taskbar recreated (Explorer restarted)");
+                }
+                last_taskbar = tb;
+            }
+
+            let band = s.is_docked().then(|| screen_geometry(&app).1);
+            if let Some(band) = band {
                 if last_band != Some(band) {
                     if last_band.is_some() {
-                        layout_widget(&app, None);
+                        relayout = Some("taskbar moved or resized");
                         let _ = app.emit_to(
                             WIDGET,
                             "event",
@@ -337,13 +370,32 @@ pub fn spawn_keeper(app: AppHandle) {
                     }
                     last_band = Some(band);
                 }
-                keep_on_top(&win);
             } else {
                 last_band = None;
-                if s.always_on_top {
-                    keep_on_top(&win);
-                } else {
-                    crate::windows::release_top();
+            }
+            let off = !is_minimized(&win)
+                && widget_rect(&app, &win).is_some_and(|r| misplaced(r, band, &monitors));
+            if !off {
+                misplaced_tries = 0;
+            } else if relayout.is_none() && misplaced_tries < MISPLACED_TRIES {
+                misplaced_tries += 1;
+                relayout = Some("widget out of place");
+            }
+            if let Some(why) = relayout {
+                widgetlog::log(format!("relayout: {why}"));
+                layout_widget(&app, None);
+            }
+
+            if s.is_docked() || s.always_on_top {
+                keep_on_top(&app, &win);
+            } else {
+                crate::windows::release_top();
+            }
+
+            if widgetlog::enabled() {
+                let state = describe(&app, &win);
+                if gate.pass(&state, std::time::Instant::now()) {
+                    widgetlog::log(format!("state {state}"));
                 }
             }
         }

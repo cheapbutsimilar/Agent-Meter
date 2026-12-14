@@ -753,6 +753,7 @@
     html += `</div><h2>${esc(tr('gen.data'))}</h2><div class="card rows">`;
     html += row(esc(tr('gen.dataDir')), esc(S.dataDir || ''), `<button class="btn sm" data-act="open-data">${esc(tr('gen.open'))}</button>`);
     html += rowT('gen.export', `<button class="btn sm" data-act="export">${esc(tr('an.export'))}</button>`);
+    html += rowT('gen.widgetLog', sw('data-set="debugWidgetLog"', !!s.debugWidgetLog));
     html += `</div><h2>${esc(tr('gen.updates'))}</h2><div class="card rows">`;
     const u = S.update || {};
     const updBtn =

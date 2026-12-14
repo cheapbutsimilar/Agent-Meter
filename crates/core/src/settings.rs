@@ -351,6 +351,10 @@ pub struct Settings {
     pub providers: BTreeMap<String, ProviderConfig>,
     /// The Claude Code guard hook (`agentmeter hook pre-tool`).
     pub guard: GuardSettings,
+    /// Write the widget's visibility, position and Z-order to `logs/widget-debug.log` in the
+    /// data folder (for reporting a disappearing widget). `AGENTMETER_DEBUG_WIDGET=1` does
+    /// the same without touching the settings.
+    pub debug_widget_log: bool,
 }
 
 impl Default for Settings {
@@ -407,6 +411,7 @@ impl Default for Settings {
             poll_api_sec: 180,
             providers,
             guard: GuardSettings::default(),
+            debug_widget_log: false,
         }
     }
 }
