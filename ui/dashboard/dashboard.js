@@ -466,7 +466,7 @@
     html += row(
       esc(tr('disp.moods')),
       esc(tr('disp.moods.sub')),
-      `<div class="fx-row">${sw('data-set="moods"', s.moods !== false)}` +
+      `<div class="fx-row">${sw('data-set="moods"', !!s.moods)}` +
         `<button class="btn sm" data-act="fx-poke">${esc(tr('disp.moods.poke'))}</button>` +
         `<button class="btn sm" data-act="fx-enc">${esc(tr('disp.moods.enc'))}</button></div>`,
     );

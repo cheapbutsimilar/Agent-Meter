@@ -333,7 +333,7 @@ pub struct Settings {
     pub notify_reset: bool,
     pub notify_forecast: bool,
     /// Playful life in the floating card: the chaos encounter when a limit hits 0%, and a
-    /// little mood when an agent is clicked. Off leaves the card completely still.
+    /// little mood when an agent is clicked. Off (the default) leaves the card completely still.
     pub moods: bool,
     /// Monthly plan fee per agent, in USD, for the receipt's "vs subscription" figure.
     /// An agent missing here uses the built-in price for the plan it reports.
@@ -397,7 +397,7 @@ impl Default for Settings {
             alert_thresholds: vec![80.0, 95.0],
             notify_reset: true,
             notify_forecast: true,
-            moods: true,
+            moods: false,
             plan_fees: BTreeMap::new(),
             tray_gauge: true,
             launch_at_login: false,
@@ -673,7 +673,7 @@ mod tests {
         assert_eq!(t.theme.mode, "light");
         assert_eq!(t.theme.font, "system");
         assert_eq!((t.card_width, t.bar_width), (420.0, 40.0));
-        assert!(s.moods, "moods start on");
+        assert!(!s.moods, "moods start off");
         let fees = s.merged(&json!({
             "planFees": { "claude": 200, "codex": -5, "nope": 10, "zai": 99999 }
         }));

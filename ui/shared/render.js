@@ -237,7 +237,7 @@
   function advanceFx(list, settings, now) {
     if (moodFx.chaos && !chaosStage(moodFx.chaos, now)) moodFx.chaos = null;
     if (moodFx.mood && now - moodFx.mood.at >= MOOD_MS) moodFx.mood = null;
-    if (settings && settings.moods === false) {
+    if (settings && !settings.moods) {
       moodFx.chaos = null;
       moodFx.mood = null;
       for (const p of list) delete chaosSeen[p.id];
@@ -269,7 +269,7 @@
 
   /** A click on an agent in the card (widget.js): one of the click-only reactions. */
   function poke(id, settings, now = Date.now()) {
-    if (settings && settings.moods === false) return false;
+    if (settings && !settings.moods) return false;
     if (moodFx.chaos) return false; // the chaos encounter plays out undisturbed
     return startMood('poke', id, now);
   }
