@@ -897,3 +897,20 @@
      never leaves a blank beat */
   animation-duration: 3s;
 }
+
+/* ---- reduced motion: the same feedback, just held still
+   tokens.css folds every animation down to 1ms. The mood mark, the bubbles and the floating
+   hearts end their keyframes at opacity 0 (fill `both`), so a 1ms run would wipe them out the
+   instant they appear and leave an empty gap where the message should be. Here they skip the
+   animation and sit in their rest position for as long as they are on screen. */
+@media (prefers-reduced-motion: reduce) {
+  .w .mo,
+  .w .meme,
+  .w.floating .prov.poke-shyheart .logo::before,
+  .w.floating .prov.enc-cheer .logo::before,
+  .w.floating .prov.enc-cheer .logo::after {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
