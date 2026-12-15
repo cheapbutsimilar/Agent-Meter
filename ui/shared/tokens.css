@@ -88,10 +88,8 @@ button {
   inset: 0 auto 0 0;
   border-radius: 3px;
   background: var(--meter-ok);
-  /* the fill reads as a row of LED steps (3px lit, 1px dimmed), like a level meter; the
-     track behind it stays continuous so the scale is still one bar */
-  -webkit-mask-image: repeating-linear-gradient(90deg, #000 0 3px, rgba(0, 0, 0, 0.45) 3px 4px);
-  mask-image: repeating-linear-gradient(90deg, #000 0 3px, rgba(0, 0, 0, 0.45) 3px 4px);
+  /* the fill is one smooth bar: no segment mask, so the length reads as a single continuous
+     run of color against the track */
   transition: width 0.4s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 .meter.sev-warn {
