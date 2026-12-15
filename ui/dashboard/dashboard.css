@@ -28,7 +28,7 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-weight: 600;
+  font-weight: 700;
   font-size: 13px;
   letter-spacing: 0.01em;
 }
@@ -49,7 +49,7 @@ body {
 .tb-update {
   font: inherit;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--accent);
   margin-right: 12px;
   height: 24px;
@@ -227,7 +227,7 @@ body {
 kbd {
   font-family: var(--font);
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--text-2);
   background: var(--bg-hover);
   border: 1px solid var(--line-strong);
@@ -261,7 +261,7 @@ main::-webkit-scrollbar-thumb {
 .page-head h1 {
   margin: 0;
   font-size: 20px;
-  font-weight: 600;
+  font-weight: 700;
 }
 .page-head p {
   margin: 8px 0 0;
@@ -273,7 +273,7 @@ main::-webkit-scrollbar-thumb {
 }
 h2 {
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--text-2);
   margin: 32px 0 12px;
   letter-spacing: 0.01em;
@@ -530,9 +530,8 @@ input[type='range'] {
 }
 .kpi .v {
   margin-top: 8px;
-  font-family: var(--mono);
   font-size: 24px;
-  font-weight: 600;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 .kpi .s {
@@ -590,7 +589,7 @@ input[type='range'] {
 }
 .agent .ah .nm {
   font-size: 15px;
-  font-weight: 600;
+  font-weight: 700;
 }
 .agent .ah .sp {
   flex: 1;
@@ -632,8 +631,7 @@ input[type='range'] {
 .lim .val {
   white-space: nowrap;
   text-align: right;
-  font-family: var(--mono);
-  font-weight: 600;
+  font-weight: 700;
   font-size: 15px;
   font-variant-numeric: tabular-nums;
 }
@@ -661,7 +659,6 @@ input[type='range'] {
   vertical-align: -2px;
 }
 .lim .val small {
-  font-family: var(--font);
   font-size: 11px;
   color: var(--text-3);
   font-weight: 600;
@@ -702,9 +699,8 @@ input[type='range'] {
 }
 .bal-cur .v {
   margin-top: 4px;
-  font-family: var(--mono);
   font-size: 20px;
-  font-weight: 600;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 .bal-cur.low .v {
@@ -752,9 +748,8 @@ input[type='range'] {
 }
 .astats .v {
   margin-top: 4px;
-  font-family: var(--mono);
   font-size: 15px;
-  font-weight: 600;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 .spark {
@@ -900,7 +895,6 @@ table.tbl {
 .tbl th.r,
 .tbl td.r {
   text-align: right;
-  font-family: var(--mono);
   padding-left: 12px;
   white-space: nowrap;
 }
@@ -1036,7 +1030,7 @@ table.tbl {
 }
 .acfg .ah .nm {
   font-size: 15px;
-  font-weight: 600;
+  font-weight: 700;
 }
 .acfg .ah .sp {
   flex: 1;
@@ -1153,7 +1147,6 @@ table.tbl {
 }
 #tip .tr b {
   margin-left: auto;
-  font-family: var(--mono);
   padding-left: 16px;
   font-variant-numeric: tabular-nums;
 }

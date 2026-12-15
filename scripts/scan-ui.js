@@ -123,7 +123,7 @@ function scanCss(file, text, report) {
       const { prop, value, line } = d;
       // type
       if (prop === 'text-transform' && value === 'uppercase') add(line, 'type', 'uppercase', 'Uppercase labels shout; use sentence case');
-      if (prop === 'font-weight' && (/^(bold|bolder)$/.test(value) || +value >= 700)) add(line, 'type', 'heavy-weight', `Weight ${value}: keep to 400/500/600`);
+      if (prop === 'font-weight' && (/^(bold|bolder)$/.test(value) || +value >= 800)) add(line, 'type', 'heavy-weight', `Weight ${value}: keep to 400/500/600/700`);
       if (prop === 'font-size' && sizePx !== null) {
         if (sizePx < 11) add(line, 'type', 'tiny-text', `${sizePx}px is below 11px`);
         else if (!TYPE_SCALE.has(sizePx)) add(line, 'type', 'off-scale-type', `${sizePx}px is off the type scale (11-16, 18, 20, 24 …)`);

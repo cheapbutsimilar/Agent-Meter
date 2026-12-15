@@ -71,7 +71,7 @@ main {
 h1 {
   margin: 0 0 4px;
   font-size: 20px;
-  font-weight: 600;
+  font-weight: 800; /* unvibe-ok: the release headline, as heavy as it shipped in v0.2.45 */
 }
 .ver {
   margin: 0;
@@ -89,7 +89,7 @@ h1 {
 h2 {
   margin: 24px 0 8px;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--text-3);
 }
 .notes {

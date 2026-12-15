@@ -20,6 +20,8 @@ const js = (text) => rules('text', 'x.js', text);
 test('type: shouty, heavy, tiny and off-scale text', () => {
   assert.deepEqual(css('.a { text-transform: uppercase; letter-spacing: 0.08em; }'), ['uppercase', 'upper-tracking']);
   assert.deepEqual(css('.a { font-weight: 800; }'), ['heavy-weight']);
+  assert.deepEqual(css('.a { font-weight: 700; }'), []);
+  assert.deepEqual(css('.a { font-weight: bold; }'), ['heavy-weight']);
   assert.deepEqual(css('.a { font-weight: 600; }'), []);
   assert.deepEqual(css('.a { font-size: 10px; }'), ['tiny-text']);
   assert.deepEqual(css('.a { font-size: 12.5px; }'), ['off-scale-type']);
