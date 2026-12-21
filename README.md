@@ -11,7 +11,7 @@ right in your Windows taskbar, your Mac menu bar or on your desktop.
 ![Windows 10 · 11](https://img.shields.io/badge/Windows-10%20%C2%B7%2011-2B2B2B?style=flat-square)
 ![macOS 11+](https://img.shields.io/badge/macOS-11%2B%20%C2%B7%20Apple%20Silicon%20%C2%B7%20Intel-2B2B2B?style=flat-square&logo=apple&logoColor=white)
 ![Rust · Tauri 2](https://img.shields.io/badge/Rust-Tauri%202-2B2B2B?style=flat-square&logo=tauri&logoColor=white)
-![Installer 2.3 MB](https://img.shields.io/badge/installer-2.3%20MB-2B2B2B?style=flat-square)
+![Installer 2.7 MB](https://img.shields.io/badge/installer-2.7%20MB-2B2B2B?style=flat-square)
 ![100% local](https://img.shields.io/badge/100%25%20local-zero%20telemetry-2B2B2B?style=flat-square)
 [![MIT](https://img.shields.io/badge/license-MIT-2B2B2B?style=flat-square)](LICENSE)
 
@@ -39,7 +39,7 @@ have cost at API prices.
 - **100% local, zero telemetry.** No server, no account and no analytics. Your usage never leaves your computer.
 - **Verifiable source build.** Every release is built from this repository by a public GitHub Actions workflow,
   and you can [build it yourself](#build-from-source).
-- **Small and light.** A 2.3 MB installer on Rust + Tauri, reading only new log lines.
+- **Small and light.** A 2.7 MB installer on Rust + Tauri, reading only new log lines.
 
 ## Features
 
@@ -74,15 +74,15 @@ One widget, two layouts. Press `PageUp` to switch.
 
 The widget steps behind full-screen apps such as videos and games.
 
-<img src="docs/screenshots/en/widget-strip-duo.png" alt="The strip layout: Claude and Codex limits in one line, as docked in the taskbar" width="100%">
+<p align="center"><img src="docs/screenshots/en/widget-strip-duo.png" alt="The strip layout: Claude and Codex limits in one line, as docked in the taskbar" width="100%"></p>
 
-<p align="center"><img src="docs/screenshots/en/widget-card.png" alt="The card layout" width="60%"></p>
+<p align="center"><img src="docs/screenshots/en/widget-card.png" alt="The card layout" width="100%"></p>
 
 ### Appearance
 
 Pick a theme in Dashboard → **Appearance**. Every value stays within safe ranges, so nothing can break the layout.
 
-<img src="docs/screenshots/en/themes.png" alt="AgentMeter, Nordic, Midnight and Rose themes" width="100%">
+<p align="center"><img src="docs/screenshots/en/themes.png" alt="AgentMeter, Nordic, Midnight and Rose themes" width="100%"></p>
 
 - **Mode**: system, light or dark (system follows Windows or macOS)
 - **Themes**: AgentMeter, Midnight, Nordic, Forest, Graphite and Rose, each in light and dark
@@ -91,22 +91,25 @@ Pick a theme in Dashboard → **Appearance**. Every value stays within safe rang
 
 ## Dashboard
 
-<img src="docs/screenshots/en/dashboard-overview.png" alt="Dashboard overview" width="100%">
+<p align="center"><img src="docs/screenshots/en/dashboard-overview.png" alt="Dashboard overview" width="100%"></p>
 
-<table>
-<tr>
-<td width="50%"><img src="docs/screenshots/en/dashboard-analytics.png" alt="Analytics"><p align="center"><b>Analytics</b> · daily charts, hourly heatmap, usage by project and model</p></td>
-<td width="50%"><img src="docs/screenshots/en/dashboard-display.png" alt="Widget settings"><p align="center"><b>Widget</b> · turn items on and off with a live preview</p></td>
-</tr>
-<tr>
-<td><img src="docs/screenshots/en/dashboard-appearance.png" alt="Appearance"><p align="center"><b>Appearance</b> · themes, colors, fonts and sizes</p></td>
-<td><img src="docs/screenshots/en/dashboard-agents.png" alt="Agents"><p align="center"><b>Agents</b> · login, official APIs, which limits to show</p></td>
-</tr>
-<tr>
-<td><img src="docs/screenshots/en/dashboard-alerts.png" alt="Alerts and shortcuts"><p align="center"><b>Alerts &amp; shortcuts</b> · thresholds, reset and run-out alerts</p></td>
-<td><img src="docs/screenshots/en/dashboard-general.png" alt="General"><p align="center"><b>General</b> · language, startup, updates, currency</p></td>
-</tr>
-</table>
+<p align="center"><img src="docs/screenshots/en/dashboard-analytics.png" alt="Analytics" width="100%"><br>
+<b>Analytics</b> · daily charts, hourly heatmap, usage by project and model</p>
+
+<p align="center"><img src="docs/screenshots/en/dashboard-display.png" alt="Widget settings" width="100%"><br>
+<b>Widget</b> · turn items on and off with a live preview</p>
+
+<p align="center"><img src="docs/screenshots/en/dashboard-appearance.png" alt="Appearance" width="100%"><br>
+<b>Appearance</b> · themes, colors, fonts and sizes</p>
+
+<p align="center"><img src="docs/screenshots/en/dashboard-agents.png" alt="Agents" width="100%"><br>
+<b>Agents</b> · login, official APIs, which limits to show</p>
+
+<p align="center"><img src="docs/screenshots/en/dashboard-alerts.png" alt="Alerts and shortcuts" width="100%"><br>
+<b>Alerts &amp; shortcuts</b> · thresholds, reset and run-out alerts</p>
+
+<p align="center"><img src="docs/screenshots/en/dashboard-general.png" alt="General" width="100%"><br>
+<b>General</b> · language, startup, updates, currency</p>
 
 ## Install
 
@@ -244,6 +247,15 @@ on Windows, `/Applications/AgentMeter.app/Contents/MacOS/agentmeter` on a Mac). 
 configuration with the full path filled in. Options, the exact rules of the guard, strict mode and what each
 command reads and writes are in [docs/GUARD.md](docs/GUARD.md).
 
+- The status line and hooks only read local files and make no network requests. The hook records its daily
+  warning and block counts only in `guard-state.json` in the data folder.
+- When the app is closed, the numbers are the last saved values. `agentmeter refresh` runs one round of the
+  same collection the app polls with (local logs and the official endpoints in the table above), and
+  `statusline --refresh` or an MCP tool call starts it in the background when the cache is missing or old.
+  With `AGENTMETER_OFFLINE=1`, no command uses the network.
+- The hook allows the call and exits with code 0 even when it cannot read its input, has no data, or hits
+  an internal error. The hook never blocks your work.
+
 ## FAQ
 
 <details>
@@ -355,11 +367,12 @@ See [docs/HANDOFF.md](docs/HANDOFF.md) for building another app on the same desi
 ## Roadmap
 
 - Antigravity CLI limits on macOS (planned)
+- Japanese and Chinese UI (planned)
 
 ## Notes
 
 - **Costs are estimates** at public API prices. They're not your subscription price or your bill.
-- Claude, Codex (OpenAI), Gemini and Antigravity (Google), Grok (xAI), MiniMax, Z.AI (Zhipu) and Qwen (Alibaba Cloud) and DeepSeek names and logos are trademarks of their owners. AgentMeter
+- Claude, Codex (OpenAI), Gemini and Antigravity (Google), Grok (xAI), MiniMax, Z.AI (Zhipu), Qwen (Alibaba Cloud) and DeepSeek names and logos are trademarks of their owners. AgentMeter
   is an independent project, not affiliated with any of them. Logo SVGs come from
   [@lobehub/icons](https://github.com/lobehub/lobe-icons) (MIT); the DeepSeek whale is a simplified mark drawn for AgentMeter.
 - Design: base `#2B2B2B`, key color `#F05C1A`. Bars are light gray normally, orange from the first threshold and

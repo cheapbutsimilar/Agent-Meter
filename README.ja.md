@@ -11,7 +11,7 @@ Windows のタスクバー、Mac のメニューバー、デスクトップで�
 ![Windows 10 · 11](https://img.shields.io/badge/Windows-10%20%C2%B7%2011-2B2B2B?style=flat-square)
 ![macOS 11+](https://img.shields.io/badge/macOS-11%2B%20%C2%B7%20Apple%20Silicon%20%C2%B7%20Intel-2B2B2B?style=flat-square&logo=apple&logoColor=white)
 ![Rust · Tauri 2](https://img.shields.io/badge/Rust-Tauri%202-2B2B2B?style=flat-square&logo=tauri&logoColor=white)
-![Installer 2.3 MB](https://img.shields.io/badge/installer-2.3%20MB-2B2B2B?style=flat-square)
+![Installer 2.7 MB](https://img.shields.io/badge/installer-2.7%20MB-2B2B2B?style=flat-square)
 ![100% local](https://img.shields.io/badge/100%25%20local-zero%20telemetry-2B2B2B?style=flat-square)
 [![MIT](https://img.shields.io/badge/license-MIT-2B2B2B?style=flat-square)](LICENSE)
 
@@ -38,13 +38,13 @@ AgentMeter は各サービスの公式な上限パーセンテージと、お使
 
 - **100% ローカル、テレメトリなし。** サーバーもアカウントも分析もありません。使用状況がコンピューターの外に出ることはありません。
 - **検証可能なソースビルド。** すべてのリリースは、このリポジトリから公開の GitHub Actions ワークフローでビルドされています。[自分でビルド](#ソースからビルド)することもできます。
-- **小さくて軽い。** Rust + Tauri 製の 2.3 MB のインストーラーで、ログは新しい行だけを読み取ります。
+- **小さくて軽い。** Rust + Tauri 製の 2.7 MB のインストーラーで、ログは新しい行だけを読み取ります。
 
 ## 機能
 
 | | |
 | --- | --- |
-| **公式の上限 %** | Claude の 5 時間・週間・モデル別上限（Claude Fable など）、Codex の 5 時間・週間（アカウント全体）、Gemini CLI の日次クォータ、Antigravity CLI の 5 時間・週間上限（Windows）を各サービスから直接取得します。Gemini CLI と Antigravity は別のエージェントなので、両方を並べて確認できます。エージェントの作業中は 1 分以内に上限を再確認します。 MiniMax（M Plan / Token Plan）と Z.AI（GLM Coding Plan）の 5 時間・週間上限は、入力した API キーで公式エンドポイントから取得します。**Qwen Code には % 上限 API がないため、代わりにローカルのトークン・コストを追跡します。** DeepSeek は従量課金のため、公式の残高 API から通貨ごとの残高（合計・付与・チャージ）を表示し、残高不足の通知も設定できます。 |
+| **公式の上限 %** | Claude の 5 時間・週間・モデル別上限（Claude Fable など）、Codex の 5 時間・週間（アカウント全体）、Gemini CLI の日次クォータ、Antigravity CLI の 5 時間・週間上限（Windows）を各サービスから直接取得します。Gemini CLI と Antigravity は別のエージェントなので、両方を並べて確認できます。エージェントの作業中は 1 分以内に上限を再確認します。MiniMax（M Plan / Token Plan）と Z.AI（GLM Coding Plan）の 5 時間・週間上限は、入力した API キーで公式エンドポイントから取得します。**Qwen Code には % 上限 API がないため、代わりにローカルのトークン・コストを追跡します。** DeepSeek は従量課金のため、公式の残高 API から通貨ごとの残高（合計・付与・チャージ）を表示し、残高不足の通知も設定できます。 |
 | **使い切り予測** | 最近のペースから上限に達する時刻を計算し、リセットより前に尽きそうなときは `▲ runs out in 40m at this pace` と表示します。 |
 | **ペースマーク** | 各バーのマークが、上限期間のどれだけが経過したかを示します。バーがマークより先にあれば、普段より速いペースです。 |
 | **API 換算コスト** | 公開 API 価格で今日・7 日・30 日のコストを見積もります（例：`$44.48 today · 7d $272 · 30d $1,016`）。表示は USD で、KRW（₩）または両方も選べます。 |
@@ -71,15 +71,15 @@ AgentMeter は各サービスの公式な上限パーセンテージと、お使
 
 動画やゲームなどの全画面アプリの使用中は、ウィジェットは背面に下がります。
 
-<img src="docs/screenshots/en/widget-strip-duo.png" alt="ストリップレイアウト：Claude と Codex の上限を 1 行で表示（タスクバーにドッキングした状態）" width="100%">
+<p align="center"><img src="docs/screenshots/en/widget-strip-duo.png" alt="ストリップレイアウト：Claude と Codex の上限を 1 行で表示（タスクバーにドッキングした状態）" width="100%"></p>
 
-<p align="center"><img src="docs/screenshots/en/widget-card.png" alt="カードレイアウト" width="60%"></p>
+<p align="center"><img src="docs/screenshots/en/widget-card.png" alt="カードレイアウト" width="100%"></p>
 
 ### 外観
 
 ダッシュボード → **Appearance** でテーマを選べます。すべての値は安全な範囲に収まるため、レイアウトが崩れることはありません。
 
-<img src="docs/screenshots/en/themes.png" alt="AgentMeter、Nordic、Midnight、Rose テーマ" width="100%">
+<p align="center"><img src="docs/screenshots/en/themes.png" alt="AgentMeter、Nordic、Midnight、Rose テーマ" width="100%"></p>
 
 - **モード**：システム、ライト、ダーク（システムは Windows / macOS の設定に従います）
 - **テーマ**：AgentMeter、Midnight、Nordic、Forest、Graphite、Rose（それぞれライトとダーク）
@@ -88,22 +88,25 @@ AgentMeter は各サービスの公式な上限パーセンテージと、お使
 
 ## ダッシュボード
 
-<img src="docs/screenshots/en/dashboard-overview.png" alt="ダッシュボードの概要" width="100%">
+<p align="center"><img src="docs/screenshots/en/dashboard-overview.png" alt="ダッシュボードの概要" width="100%"></p>
 
-<table>
-<tr>
-<td width="50%"><img src="docs/screenshots/en/dashboard-analytics.png" alt="分析"><p align="center"><b>分析</b> · 日別グラフ、時間帯ヒートマップ、プロジェクト別・モデル別の使用量</p></td>
-<td width="50%"><img src="docs/screenshots/en/dashboard-display.png" alt="ウィジェット設定"><p align="center"><b>ウィジェット</b> · ライブプレビューを見ながら項目をオン・オフ</p></td>
-</tr>
-<tr>
-<td><img src="docs/screenshots/en/dashboard-appearance.png" alt="外観"><p align="center"><b>外観</b> · テーマ、色、フォント、サイズ</p></td>
-<td><img src="docs/screenshots/en/dashboard-agents.png" alt="エージェント"><p align="center"><b>エージェント</b> · ログイン、公式 API、表示する上限</p></td>
-</tr>
-<tr>
-<td><img src="docs/screenshots/en/dashboard-alerts.png" alt="通知とショートカット"><p align="center"><b>通知とショートカット</b> · しきい値、リセット通知、使い切り通知</p></td>
-<td><img src="docs/screenshots/en/dashboard-general.png" alt="一般"><p align="center"><b>一般</b> · 言語、起動、アップデート、通貨</p></td>
-</tr>
-</table>
+<p align="center"><img src="docs/screenshots/en/dashboard-analytics.png" alt="分析" width="100%"><br>
+<b>分析</b> · 日別グラフ、時間帯ヒートマップ、プロジェクト別・モデル別の使用量</p>
+
+<p align="center"><img src="docs/screenshots/en/dashboard-display.png" alt="ウィジェット設定" width="100%"><br>
+<b>ウィジェット</b> · ライブプレビューを見ながら項目をオン・オフ</p>
+
+<p align="center"><img src="docs/screenshots/en/dashboard-appearance.png" alt="外観" width="100%"><br>
+<b>外観</b> · テーマ、色、フォント、サイズ</p>
+
+<p align="center"><img src="docs/screenshots/en/dashboard-agents.png" alt="エージェント" width="100%"><br>
+<b>エージェント</b> · ログイン、公式 API、表示する上限</p>
+
+<p align="center"><img src="docs/screenshots/en/dashboard-alerts.png" alt="通知とショートカット" width="100%"><br>
+<b>通知とショートカット</b> · しきい値、リセット通知、使い切り通知</p>
+
+<p align="center"><img src="docs/screenshots/en/dashboard-general.png" alt="一般" width="100%"><br>
+<b>一般</b> · 言語、起動、アップデート、通貨</p>
 
 ## インストール
 
@@ -196,7 +199,11 @@ AgentMeter のサーバーはありません。すべて**お使いのマシン�
 claude mcp add --scope user agentmeter -- agentmeter mcp
 ```
 
-`agentmeter` はインストール済みアプリの実行ファイルです（既定では Windows は `%LOCALAPPDATA%\AgentMeter\agentmeter.exe`、Mac は `/Applications/AgentMeter.app/Contents/MacOS/agentmeter`）。`agentmeter snippet` を実行すると、フルパス入りの設定が出力されます。オプション、ガードの正確な判定基準、厳格モード、各コマンドが読み書きするものは [docs/GUARD.md](docs/GUARD.md)（英語）をご覧ください。ステータスラインとフックはローカルファイルを読むだけで、ネットワークには接続しません。
+`agentmeter` はインストール済みアプリの実行ファイルです（既定では Windows は `%LOCALAPPDATA%\AgentMeter\agentmeter.exe`、Mac は `/Applications/AgentMeter.app/Contents/MacOS/agentmeter`）。`agentmeter snippet` を実行すると、フルパス入りの設定が出力されます。オプション、ガードの正確な判定基準、厳格モード、各コマンドが読み書きするものは [docs/GUARD.md](docs/GUARD.md)（英語）をご覧ください。
+
+- ステータスラインとフックはローカルファイルを読むだけで、ネットワークには接続しません。フックは 1 日あたりの警告・ブロック回数をデータフォルダーの `guard-state.json` にのみ記録します。
+- アプリが閉じているときは、数字は最後に保存された値です。`agentmeter refresh` はアプリのポーリングと同じ収集（ローカルログと上の表の公式エンドポイント）を 1 回実行し、`statusline --refresh` や MCP ツールの呼び出しはキャッシュがない、または古いときにそれをバックグラウンドで開始します。`AGENTMETER_OFFLINE=1` にすると、どのコマンドもネットワークを使いません。
+- フックは入力が読めない、データがない、内部エラーが起きた場合でも呼び出しを許可し、終了コード 0 で終わります。フックのせいで作業が止まることはありません。
 
 ## よくある質問
 

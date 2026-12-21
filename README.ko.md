@@ -11,7 +11,8 @@ Windows 작업표시줄 · Mac 메뉴 막대 · 바탕화면에서 바로 보는
 ![Windows 10 · 11](https://img.shields.io/badge/Windows-10%20%C2%B7%2011-2B2B2B?style=flat-square)
 ![macOS 11+](https://img.shields.io/badge/macOS-11%2B%20%C2%B7%20Apple%20Silicon%20%C2%B7%20Intel-2B2B2B?style=flat-square&logo=apple&logoColor=white)
 ![Rust · Tauri 2](https://img.shields.io/badge/Rust-Tauri%202-2B2B2B?style=flat-square&logo=tauri&logoColor=white)
-![설치 파일 2.3MB](https://img.shields.io/badge/%EC%84%A4%EC%B9%98%20%ED%8C%8C%EC%9D%BC-2.3MB-2B2B2B?style=flat-square)
+![설치 파일 2.7MB](https://img.shields.io/badge/%EC%84%A4%EC%B9%98%20%ED%8C%8C%EC%9D%BC-2.7MB-2B2B2B?style=flat-square)
+![100% 로컬 · 텔레메트리 없음](https://img.shields.io/badge/100%25%20%EB%A1%9C%EC%BB%AC-%ED%85%94%EB%A0%88%EB%A9%94%ED%8A%B8%EB%A6%AC%20%EC%97%86%EC%9D%8C-2B2B2B?style=flat-square)
 ![MIT](https://img.shields.io/badge/license-MIT-2B2B2B?style=flat-square)
 
 [English](README.md) | **한국어** | [日本語](README.ja.md) | [简体中文](README.zh-CN.md)
@@ -21,6 +22,7 @@ Windows 작업표시줄 · Mac 메뉴 막대 · 바탕화면에서 바로 보는
 [위젯](#위젯) &nbsp;·&nbsp;
 [대시보드](#대시보드) &nbsp;·&nbsp;
 [작동 방식](#사용량을-읽는-방법) &nbsp;·&nbsp;
+[개인정보](#개인정보) &nbsp;·&nbsp;
 [Claude Code 연동](#claude-code-연동) &nbsp;·&nbsp;
 [FAQ](#자주-묻는-질문) &nbsp;·&nbsp;
 [개발](#개발)
@@ -29,9 +31,13 @@ Windows 작업표시줄 · Mac 메뉴 막대 · 바탕화면에서 바로 보는
 
 여러 AI 코딩 에이전트를 같이 쓰면 **어느 한도가 먼저 바닥날지**, **리셋까지 버틸 수 있을지** 알기 어렵습니다.
 AgentMeter는 각 서비스의 공식 한도 %와 내 컴퓨터의 로그를 모아, 작업표시줄 한 줄이나 작은 카드 하나로 보여줍니다.
-지금 속도면 언제 바닥나는지 계산해서 정말 급할 때만 알려주고, 같은 양을 API로 썼다면 얼마였을지도 원화로 보여줍니다.
+지금 속도면 언제 바닥나는지 계산해서 정말 급할 때만 알려주고, 같은 양을 API로 썼다면 얼마였을지도 함께 보여줍니다.
 
 > 이 오픈소스 프로젝트는 오차범위 제로, 정 확 한 입니다.
+
+- **100% 로컬, 텔레메트리 없음.** 서버도 계정도 분석 도구도 없습니다. 사용 기록은 내 컴퓨터 밖으로 나가지 않습니다.
+- **검증 가능한 소스 빌드.** 모든 릴리스는 이 저장소에서 공개 GitHub Actions 워크플로로 빌드됩니다. [직접 빌드](#소스에서-빌드)해도 됩니다.
+- **작고 가볍습니다.** Rust + Tauri 기반 2.7MB 설치 파일이 새로 추가된 로그 줄만 읽습니다.
 
 ## 기능
 
@@ -45,6 +51,7 @@ AgentMeter는 각 서비스의 공식 한도 %와 내 컴퓨터의 로그를 모
 | **조용한 알림** | 임계값(기본 80% · 95%), 한도 리셋, 1시간 안에 바닥나는 경우만 알립니다. 같은 일은 한 주기에 한 번만 알리고 재시작해도 반복하지 않습니다. |
 | **원클릭 연결** | CLI가 없거나 로그인이 안 돼 있으면 버튼 하나로 터미널을 열어 설치와 로그인까지 진행하고, 끝나면 자동으로 감지합니다. |
 | **업데이트 알림** | 새 버전이 나오면 이번 업데이트 내용과 함께 지금 설치할지 물어봅니다. 지난 패치노트는 설정에서 언제든 볼 수 있습니다. |
+| **한국어 · English** | 시스템 언어를 따릅니다. 대시보드 → 일반 → 언어에서 언제든 바꿀 수 있습니다. |
 
 ## 위젯
 
@@ -63,47 +70,49 @@ AgentMeter는 각 서비스의 공식 한도 %와 내 컴퓨터의 로그를 모
 
 전체 화면 앱(영상 · 게임)이 앞에 있으면 위젯은 그 뒤로 빠집니다.
 
-<img src="docs/screenshots/widget-strip-duo.png" alt="가로형 위젯: 작업표시줄에 붙는 한 줄에 Claude · Codex 한도" width="100%">
+<p align="center"><img src="docs/screenshots/widget-strip-duo.png" alt="가로형 위젯: 작업표시줄에 붙는 한 줄에 Claude · Codex 한도" width="100%"></p>
 
-<p align="center"><img src="docs/screenshots/widget-card.png" alt="카드형 위젯" width="60%"></p>
+<p align="center"><img src="docs/screenshots/widget-card.png" alt="카드형 위젯" width="100%"></p>
 
 ### 테마
 
 대시보드 → **테마**에서 프리셋과 색을 바꿀 수 있습니다. 모든 값은 정해진 범위 안에서만 바뀌어서 화면이 깨지지 않습니다.
 
-<img src="docs/screenshots/themes.png" alt="AgentMeter · 노르딕 · 미드나잇 · 로즈 테마" width="100%">
+<p align="center"><img src="docs/screenshots/themes.png" alt="AgentMeter · 노르딕 · 미드나잇 · 로즈 테마" width="100%"></p>
 
 - **모드**: 시스템 · 라이트 · 다크 (시스템이면 Windows · macOS 설정을 따라감)
 - **프리셋**: AgentMeter, 미드나잇, 노르딕, 포레스트, 그래파이트, 로즈 (각각 라이트 · 다크)
 - **색**: 강조색 · 배경색 · 글자색을 직접 지정 (글자 대비가 4.5:1보다 낮으면 경고)
 - **크기**: 글꼴, 대시보드 배율 90–125%, 위젯 불투명도 · 크기 · 막대 길이 · 카드 폭 · 모서리
-- **언어**: 한국어 · English. 기본은 시스템 언어를 따르고, 대시보드 → 일반 → 언어에서 바꿀 수 있습니다
 
 ## 대시보드
 
-<img src="docs/screenshots/dashboard-overview.png" alt="대시보드 개요" width="100%">
+<p align="center"><img src="docs/screenshots/dashboard-overview.png" alt="대시보드 개요" width="100%"></p>
 
-<table>
-<tr>
-<td width="50%"><img src="docs/screenshots/dashboard-analytics.png" alt="분석"><p align="center"><b>분석</b> · 일별 차트, 시간대 히트맵, 프로젝트 · 모델별 사용량</p></td>
-<td width="50%"><img src="docs/screenshots/dashboard-display.png" alt="위젯 표시"><p align="center"><b>위젯 표시</b> · 미리보기를 보며 항목 켜고 끄기</p></td>
-</tr>
-<tr>
-<td><img src="docs/screenshots/dashboard-appearance.png" alt="테마"><p align="center"><b>테마</b> · 프리셋, 색, 글꼴, 크기</p></td>
-<td><img src="docs/screenshots/dashboard-agents.png" alt="에이전트"><p align="center"><b>에이전트</b> · 로그인 연결, 공식 API, 표시할 한도</p></td>
-</tr>
-<tr>
-<td><img src="docs/screenshots/dashboard-alerts.png" alt="알림 · 단축키"><p align="center"><b>알림 · 단축키</b> · 임계값, 리셋 · 소진 임박 알림</p></td>
-<td><img src="docs/screenshots/dashboard-general.png" alt="일반"><p align="center"><b>일반</b> · 자동 실행, 업데이트, 통화 · 환율</p></td>
-</tr>
-</table>
+<p align="center"><img src="docs/screenshots/dashboard-analytics.png" alt="분석" width="100%"><br>
+<b>분석</b> · 일별 차트, 시간대 히트맵, 프로젝트 · 모델별 사용량</p>
+
+<p align="center"><img src="docs/screenshots/dashboard-display.png" alt="위젯 표시" width="100%"><br>
+<b>위젯 표시</b> · 미리보기를 보며 항목 켜고 끄기</p>
+
+<p align="center"><img src="docs/screenshots/dashboard-appearance.png" alt="테마" width="100%"><br>
+<b>테마</b> · 프리셋, 색, 글꼴, 크기</p>
+
+<p align="center"><img src="docs/screenshots/dashboard-agents.png" alt="에이전트" width="100%"><br>
+<b>에이전트</b> · 로그인 연결, 공식 API, 표시할 한도</p>
+
+<p align="center"><img src="docs/screenshots/dashboard-alerts.png" alt="알림 · 단축키" width="100%"><br>
+<b>알림 · 단축키</b> · 임계값, 리셋 · 소진 임박 알림</p>
+
+<p align="center"><img src="docs/screenshots/dashboard-general.png" alt="일반" width="100%"><br>
+<b>일반</b> · 언어, 자동 실행, 업데이트, 통화 · 환율</p>
 
 ## 설치
 
 ### Windows
 
 1. [**최신 릴리스**](https://github.com/cheapbutsimilar/Agent-Meter/releases/latest)에서 `AgentMeter_<버전>_x64-setup.exe` 를 내려받아 실행합니다.
-2. "Windows의 PC 보호" 창이 뜨면 **추가 정보 → 실행**을 누릅니다. 코드 서명 인증서가 없는 개인 프로젝트라서 뜨는 경고입니다. 업데이트 파일은 별도의 서명으로 검증합니다.
+2. "Windows의 PC 보호" 창이 뜨면 **추가 정보 → 실행**을 누릅니다. 코드 서명 인증서가 없는 개인 프로젝트라서 뜨는 경고입니다. 모든 릴리스는 이 저장소의 [공개 워크플로](.github/workflows/release.yml)로 빌드되고, 업데이트는 설치 전에 서명 키로 검증합니다.
 3. 관리자 권한 없이 내 계정에만 설치됩니다. 처음 실행하면 대시보드가 열리고, 화면 오른쪽 아래에 위젯이, 트레이에 게이지 아이콘이 생깁니다.
 4. Claude Code · Codex · Gemini CLI · Antigravity CLI 에 한 번이라도 로그인돼 있으면 바로 한도가 보입니다. 아니라면 대시보드 개요나 에이전트 페이지의 **원클릭 연결**을 누르세요. CLI가 없으면 설치하고 로그인 화면까지 열어 줍니다.
 
@@ -287,10 +296,11 @@ crates/antigravity/  Windows용 Antigravity 한도 수집 (ConPTY, 서명 확인
 src-tauri/         창 배치 · 멀티 모니터 · 작업표시줄 고정 · 단축키 · 트레이 게이지 · 알림 · 자동 업데이트
 ui/widget/         위젯 창
 ui/dashboard/      대시보드
-ui/shared/         tokens.css(디자인 토큰), theme.js(테마 엔진), render.js(위젯 렌더러), util.js, logos.js
+ui/update/         새 버전 창
+ui/shared/         i18n.js(한국어 · English), tokens.css(디자인 토큰), theme.js(테마 엔진), render.js(위젯 렌더러), util.js, logos.js
 crates/cli/        Claude Code용 `agentmeter` 명령줄: 상태줄 · 가드 훅 · MCP 서버 (docs/GUARD.md)
 crates/devserver/  브라우저 미리보기 서버
-scripts/           mock-api.js(데모 데이터), preview.js(README 이미지), make-icons.py(아이콘)
+scripts/           mock-api.js(데모 데이터), preview.js(README 이미지), release-notes.js, make-icons.py(아이콘)
 docs/screenshots/  README 이미지. demo-gif.js(데모 GIF) · strip-duo.js: 실제 위젯 UI를 렌더링 (화면 녹화가 아닌 재현)
 ```
 
@@ -302,6 +312,7 @@ docs/screenshots/  README 이미지. demo-gif.js(데모 GIF) · strip-duo.js: �
 ## 로드맵
 
 - macOS에서 Antigravity CLI 한도 수집 (예정)
+- 일본어 · 중국어 UI (예정)
 
 ## 고지
 
