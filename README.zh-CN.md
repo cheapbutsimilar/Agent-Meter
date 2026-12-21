@@ -11,7 +11,7 @@
 ![Windows 10 · 11](https://img.shields.io/badge/Windows-10%20%C2%B7%2011-2B2B2B?style=flat-square)
 ![macOS 11+](https://img.shields.io/badge/macOS-11%2B%20%C2%B7%20Apple%20Silicon%20%C2%B7%20Intel-2B2B2B?style=flat-square&logo=apple&logoColor=white)
 ![Rust · Tauri 2](https://img.shields.io/badge/Rust-Tauri%202-2B2B2B?style=flat-square&logo=tauri&logoColor=white)
-![Installer 2.3 MB](https://img.shields.io/badge/installer-2.3%20MB-2B2B2B?style=flat-square)
+![Installer 2.7 MB](https://img.shields.io/badge/installer-2.7%20MB-2B2B2B?style=flat-square)
 ![100% local](https://img.shields.io/badge/100%25%20local-zero%20telemetry-2B2B2B?style=flat-square)
 [![MIT](https://img.shields.io/badge/license-MIT-2B2B2B?style=flat-square)](LICENSE)
 
@@ -38,13 +38,13 @@ AgentMeter 读取各服务官方提供的额度百分比和你本机上的使用
 
 - **100% 本地，零遥测。** 没有服务器、没有账号、没有数据分析。你的使用数据不会离开你的电脑。
 - **可验证的源码构建。** 每个版本都由公开的 GitHub Actions 工作流从本仓库构建，你也可以[自己构建](#从源码构建)。
-- **小巧轻量。** 基于 Rust + Tauri 的 2.3 MB 安装包，只读取新增的日志行。
+- **小巧轻量。** 基于 Rust + Tauri 的 2.7 MB 安装包，只读取新增的日志行。
 
 ## 功能
 
 | | |
 | --- | --- |
-| **官方额度 %** | 直接从各服务获取 Claude 的 5 小时、每周及按模型的额度（如 Claude Fable），Codex 的 5 小时和每周额度（整个账号），Gemini CLI 的每日配额，以及 Antigravity CLI 的 5 小时和每周额度（Windows）。Gemini CLI 与 Antigravity 是两个独立的代理，可以并排查看。代理工作期间，会在一分钟内重新检查额度。 MiniMax（M Plan / Token Plan）和 Z.AI（GLM Coding Plan）的 5 小时和每周额度，使用你输入的 API 密钥从官方接口获取。**Qwen Code 没有 % 额度 API，因此改为追踪本地 token 和成本。** DeepSeek 按量计费，通过官方余额 API 显示各币种余额（总额、赠送、充值），并可开启余额不足提醒。 |
+| **官方额度 %** | 直接从各服务获取 Claude 的 5 小时、每周及按模型的额度（如 Claude Fable），Codex 的 5 小时和每周额度（整个账号），Gemini CLI 的每日配额，以及 Antigravity CLI 的 5 小时和每周额度（Windows）。Gemini CLI 与 Antigravity 是两个独立的代理，可以并排查看。代理工作期间，会在一分钟内重新检查额度。MiniMax（M Plan / Token Plan）和 Z.AI（GLM Coding Plan）的 5 小时和每周额度，使用你输入的 API 密钥从官方接口获取。**Qwen Code 没有 % 额度 API，因此改为追踪本地 token 和成本。** DeepSeek 按量计费，通过官方余额 API 显示各币种余额（总额、赠送、充值），并可开启余额不足提醒。 |
 | **耗尽预测** | 根据最近的使用速度推算额度耗尽的时间，若会在重置前用完，则显示 `▲ runs out in 40m at this pace`。 |
 | **进度刻度** | 每条进度条上的刻度表示额度周期已经过去了多少。如果进度条超过刻度，说明你比平时用得更快。 |
 | **API 等价成本** | 按公开 API 价格估算今天、7 天和 30 天的成本，例如 `$44.48 today · 7d $272 · 30d $1,016`。默认以美元显示，也可选择韩元（₩）或同时显示。 |
@@ -71,15 +71,15 @@ AgentMeter 读取各服务官方提供的额度百分比和你本机上的使用
 
 在播放视频、玩游戏等全屏应用时，小组件会自动退到后面。
 
-<img src="docs/screenshots/en/widget-strip-duo.png" alt="条形布局：Claude 和 Codex 的额度显示在一行中，停靠在任务栏时的样子" width="100%">
+<p align="center"><img src="docs/screenshots/en/widget-strip-duo.png" alt="条形布局：Claude 和 Codex 的额度显示在一行中，停靠在任务栏时的样子" width="100%"></p>
 
-<p align="center"><img src="docs/screenshots/en/widget-card.png" alt="卡片布局" width="60%"></p>
+<p align="center"><img src="docs/screenshots/en/widget-card.png" alt="卡片布局" width="100%"></p>
 
 ### 外观
 
 在仪表板 → **Appearance** 中选择主题。所有数值都限制在安全范围内，不会破坏布局。
 
-<img src="docs/screenshots/en/themes.png" alt="AgentMeter、Nordic、Midnight 和 Rose 主题" width="100%">
+<p align="center"><img src="docs/screenshots/en/themes.png" alt="AgentMeter、Nordic、Midnight 和 Rose 主题" width="100%"></p>
 
 - **模式**：跟随系统、浅色或深色（跟随系统即跟随 Windows 或 macOS 设置）
 - **主题**：AgentMeter、Midnight、Nordic、Forest、Graphite 和 Rose，每个都有浅色和深色
@@ -88,22 +88,25 @@ AgentMeter 读取各服务官方提供的额度百分比和你本机上的使用
 
 ## 仪表板
 
-<img src="docs/screenshots/en/dashboard-overview.png" alt="仪表板概览" width="100%">
+<p align="center"><img src="docs/screenshots/en/dashboard-overview.png" alt="仪表板概览" width="100%"></p>
 
-<table>
-<tr>
-<td width="50%"><img src="docs/screenshots/en/dashboard-analytics.png" alt="分析"><p align="center"><b>分析</b> · 每日图表、按小时热力图、按项目和模型的用量</p></td>
-<td width="50%"><img src="docs/screenshots/en/dashboard-display.png" alt="小组件设置"><p align="center"><b>小组件</b> · 一边实时预览一边开关各项内容</p></td>
-</tr>
-<tr>
-<td><img src="docs/screenshots/en/dashboard-appearance.png" alt="外观"><p align="center"><b>外观</b> · 主题、颜色、字体和尺寸</p></td>
-<td><img src="docs/screenshots/en/dashboard-agents.png" alt="代理"><p align="center"><b>代理</b> · 登录、官方 API、要显示的额度</p></td>
-</tr>
-<tr>
-<td><img src="docs/screenshots/en/dashboard-alerts.png" alt="提醒和快捷键"><p align="center"><b>提醒和快捷键</b> · 阈值、重置和耗尽提醒</p></td>
-<td><img src="docs/screenshots/en/dashboard-general.png" alt="通用"><p align="center"><b>通用</b> · 语言、开机启动、更新、货币</p></td>
-</tr>
-</table>
+<p align="center"><img src="docs/screenshots/en/dashboard-analytics.png" alt="分析" width="100%"><br>
+<b>分析</b> · 每日图表、按小时热力图、按项目和模型的用量</p>
+
+<p align="center"><img src="docs/screenshots/en/dashboard-display.png" alt="小组件设置" width="100%"><br>
+<b>小组件</b> · 一边实时预览一边开关各项内容</p>
+
+<p align="center"><img src="docs/screenshots/en/dashboard-appearance.png" alt="外观" width="100%"><br>
+<b>外观</b> · 主题、颜色、字体和尺寸</p>
+
+<p align="center"><img src="docs/screenshots/en/dashboard-agents.png" alt="代理" width="100%"><br>
+<b>代理</b> · 登录、官方 API、要显示的额度</p>
+
+<p align="center"><img src="docs/screenshots/en/dashboard-alerts.png" alt="提醒和快捷键" width="100%"><br>
+<b>提醒和快捷键</b> · 阈值、重置和耗尽提醒</p>
+
+<p align="center"><img src="docs/screenshots/en/dashboard-general.png" alt="通用" width="100%"><br>
+<b>通用</b> · 语言、开机启动、更新、货币</p>
 
 ## 安装
 
@@ -196,7 +199,11 @@ AgentMeter 没有服务器。所有数据都读取自**你本机上的日志文�
 claude mcp add --scope user agentmeter -- agentmeter mcp
 ```
 
-`agentmeter` 指已安装应用的可执行文件（默认位置：Windows 为 `%LOCALAPPDATA%\AgentMeter\agentmeter.exe`，Mac 为 `/Applications/AgentMeter.app/Contents/MacOS/agentmeter`）。运行 `agentmeter snippet` 会输出已填好完整路径的配置。选项、守卫的精确判定规则、严格模式以及各命令读写的内容，见 [docs/GUARD.md](docs/GUARD.md)（英文）。状态栏和钩子只读取本地文件，不发起任何网络请求。
+`agentmeter` 指已安装应用的可执行文件（默认位置：Windows 为 `%LOCALAPPDATA%\AgentMeter\agentmeter.exe`，Mac 为 `/Applications/AgentMeter.app/Contents/MacOS/agentmeter`）。运行 `agentmeter snippet` 会输出已填好完整路径的配置。选项、守卫的精确判定规则、严格模式以及各命令读写的内容，见 [docs/GUARD.md](docs/GUARD.md)（英文）。
+
+- 状态栏和钩子只读取本地文件，不发起任何网络请求。钩子只把每天的警告和拦截次数记录在数据文件夹的 `guard-state.json` 中。
+- 应用关闭时，数字是最后一次保存的值。`agentmeter refresh` 会执行一次与应用轮询相同的采集（本地日志和上表中的官方接口），而 `statusline --refresh` 或 MCP 工具调用会在缓存缺失或过期时在后台启动它。设置 `AGENTMETER_OFFLINE=1` 后，任何命令都不会使用网络。
+- 即使读不到输入、没有数据或发生内部错误，钩子也会允许该调用并以退出码 0 结束，不会因为钩子而卡住工作。
 
 ## 常见问题
 
@@ -300,7 +307,7 @@ docs/screenshots/  README 图片；demo-gif.js（演示 GIF）和 strip-duo.js �
 ## 说明
 
 - **成本为按公开 API 价格的估算值**，不是你的订阅价格或账单。
-- Claude、Codex（OpenAI）、Gemini 和 Antigravity（Google）Grok（xAI）以及 MiniMax、Z.AI（智谱）、Qwen（阿里云）、DeepSeek 的名称和标志均为其各自所有者的商标。AgentMeter 是独立项目，与上述任何一方均无关联。标志 SVG 来自 [@lobehub/icons](https://github.com/lobehub/lobe-icons)（MIT）；DeepSeek 鲸鱼是为 AgentMeter 绘制的简化标志。
+- Claude、Codex（OpenAI）、Gemini 和 Antigravity（Google）、Grok（xAI）以及 MiniMax、Z.AI（智谱）、Qwen（阿里云）、DeepSeek 的名称和标志均为其各自所有者的商标。AgentMeter 是独立项目，与上述任何一方均无关联。标志 SVG 来自 [@lobehub/icons](https://github.com/lobehub/lobe-icons)（MIT）；DeepSeek 鲸鱼是为 AgentMeter 绘制的简化标志。
 - 设计：底色 `#2B2B2B`，主色 `#F05C1A`。进度条平时为浅灰色，达到第一个阈值后变为橙色，达到第二个阈值后变为红色。颜色旁都配有图标，因此状态判断不会只依赖颜色。
 
 <div align="center"><sub><a href="LICENSE">MIT License</a></sub></div>
