@@ -23,6 +23,7 @@ dependencies = [
  "serde_json",
  "sys-locale",
  "sysinfo",
+ "taskbar-widgets",
  "tauri",
  "tauri-build",
  "tauri-plugin-autostart",
@@ -4349,6 +4350,15 @@ name = "target-lexicon"
 version = "0.12.16"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "61c41af27dd6d1e27b1b16b489db798443478cef1f06a660c96db617ba5de3b1"
+
+[[package]]
+name = "taskbar-widgets"
+version = "1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "80db577eee382db48737d9f1b6d65dbb86b4aba4776adcd4d731bbd8d96a68d5"
+dependencies = [
+ "windows-sys 0.61.2",
+]
 
 [[package]]
 name = "tauri"

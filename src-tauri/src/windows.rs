@@ -1,7 +1,9 @@
 //! The widget (taskbar-docked or floating) and the dashboard window.
 
 use crate::state::{lock, AppState};
+use crate::taskbar_slot::{self, Spot};
 use crate::widgetlog;
+use agentmeter_core::settings::Settings;
 use tauri::{
     AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, WebviewUrl, WebviewWindow,
     WebviewWindowBuilder,
@@ -166,7 +168,11 @@ pub fn layout_widget(app: &AppHandle, content: Option<(f64, f64)>) {
             .taskbar_offset
             .unwrap_or(DEFAULT_TASKBAR_OFFSET)
             .clamp(0.0, (band.w - w).max(0.0));
-        let x = band.x + band.w - offset - w;
+        taskbar_slot::set_width(w);
+        let x = match taskbar_slot::spot() {
+            Spot::RightEdge(right) if s.taskbar_offset.is_none() => right as f64 / k - w,
+            _ => band.x + band.w - offset - w,
+        };
         place(&win, k, x, band.y);
         let _ = win.set_size(LogicalSize::new(w, h));
     } else {
@@ -192,6 +198,12 @@ pub fn layout_widget(app: &AppHandle, content: Option<(f64, f64)>) {
         let _ = win.set_size(LogicalSize::new(w, h));
     }
     let _ = win.set_always_on_top(s.always_on_top || s.is_docked());
+    #[cfg(target_os = "windows")]
+    if no_room(&s) {
+        if let Ok(hwnd) = win.hwnd() {
+            zorder::hide_on_main(hwnd.0 as isize);
+        }
+    }
 }
 
 pub fn create_widget(app: &AppHandle) -> tauri::Result<WebviewWindow> {
@@ -366,6 +378,12 @@ pub fn ensure_shown(win: &WebviewWindow) {
     let _ = win;
 }
 
+/// Whether the docked strip has to stay hidden for now: no room next to the other taskbar
+/// widgets (see [`taskbar_slot`]).
+pub fn no_room(s: &Settings) -> bool {
+    s.is_docked() && s.taskbar_offset.is_none() && taskbar_slot::spot() == Spot::Hidden
+}
+
 /// Whether the widget is minimized (its position is meaningless then).
 pub fn is_minimized(win: &WebviewWindow) -> bool {
     win.is_minimized().unwrap_or(false)
@@ -506,7 +524,7 @@ pub mod zorder {
         IsIconic, IsWindow, IsWindowVisible, SetWindowPos, ShowWindow, EVENT_SYSTEM_FOREGROUND,
         EVENT_SYSTEM_MINIMIZEEND, EVENT_SYSTEM_MINIMIZESTART, GWL_EXSTYLE, GW_HWNDPREV,
         HWND_NOTOPMOST, HWND_TOP, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER,
-        SWP_NOSIZE, SW_SHOWNOACTIVATE, WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS,
+        SWP_NOSIZE, SW_HIDE, SW_SHOWNOACTIVATE, WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS,
         WS_EX_TOPMOST,
     };
 
@@ -710,6 +728,15 @@ pub mod zorder {
     pub fn ensure_shown_on_main(hwnd: isize) {
         if let Some(app) = APP.get() {
             let _ = app.run_on_main_thread(move || ensure_shown(hwnd));
+        }
+    }
+
+    /// Hide the widget until [`ensure_shown`], on the main thread, from any thread.
+    pub fn hide_on_main(hwnd: isize) {
+        if let Some(app) = APP.get() {
+            let _ = app.run_on_main_thread(move || {
+                unsafe { ShowWindow(hwnd as HWND, SW_HIDE) };
+            });
         }
     }
 
