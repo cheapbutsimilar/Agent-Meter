@@ -31,6 +31,7 @@ pub fn app_init(app: AppHandle, window: WebviewWindow, st: State<AppState>) -> V
         "version": app.package_info().version.to_string(),
         "page": page,
         "taskbarHeight": band.h,
+        "stripHidden": windows::strip_hidden(&st.settings()).map(|h| h.key()),
         "hotkeyErrors": lock(&st.hotkey_errors).clone(),
         "dataDir": st.data_dir.to_string_lossy(),
         "update": crate::updater::status(),
