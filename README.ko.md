@@ -166,6 +166,7 @@ AgentMeter는 서버가 없습니다. 모든 데이터는 **내 컴퓨터의 로
 - 로그인 토큰은 위 공식 엔드포인트에만 씁니다. Claude Code 토큰이 만료되면 Claude Code와 같은 방식으로 갱신해 원래 파일(`~/.claude/.credentials.json`)에 다시 저장합니다. Claude 앱 안의 Claude Code 세션은 이 파일을 갱신하지 않기 때문입니다. 다른 CLI의 토큰은 읽기만 합니다. Antigravity는 공식 CLI가 로그인을 직접 처리하고, AgentMeter는 그 로그인 정보를 읽지 않습니다.
 - 네트워크 요청은 위 표의 공식 엔드포인트, Claude 로그인 갱신(`platform.claude.com`), 환율(`open.er-api.com`, 실패 시 `allratestoday.com`), 업데이트 확인(GitHub 릴리스)뿐입니다.
 - MiniMax · Z.AI · DeepSeek API 키는 이 컴퓨터의 AgentMeter 설정 파일에만 저장되고, 위 표의 공식 엔드포인트로만 보냅니다. 앱 화면에는 키가 전달되지 않고 `sk-…f3a9`처럼 가린 형태만 보이며, 로그에도 남기지 않습니다.
+- Windows에서 작업표시줄에 붙인 가로형은 직접 끌어 옮기기 전까지 [Taskbar Widgets](https://github.com/Tsprnay/taskbar-widgets-protocol) 프로토콜로 다른 위젯과 자리를 나눕니다. 이를 위해 프로세스 ID와 폭, 작업표시줄의 빈 공간을 `HKCU\Software\TaskbarWidgets\v1`에 쓰고 UI Automation으로 작업표시줄을 측정합니다. 다른 위젯이 없을 때도 같습니다.
 
 ### 사용자 명령어
 

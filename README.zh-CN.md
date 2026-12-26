@@ -162,6 +162,7 @@ AgentMeter 没有服务器。所有数据都读取自**你本机上的日志文�
 - 登录令牌只会发送到上表中的官方接口。Antigravity 的登录由官方 CLI 自行管理，AgentMeter 不读取其凭据。Claude Code 的令牌过期时，AgentMeter 会用与 Claude Code 相同的方式续期，并写回同一个文件，因为 Claude 桌面应用中的 Claude Code 会话不会刷新该文件。其他 CLI 的令牌均为只读。
 - 网络请求仅限于：表中的接口、Claude 登录续期（`platform.claude.com`）、用于韩元显示的汇率（`open.er-api.com`，失败时改用 `allratestoday.com`），以及更新检查（GitHub Releases）。
 - MiniMax、Z.AI 和 DeepSeek 的 API 密钥只保存在这台电脑的 AgentMeter 设置文件中，并且只发送到上表中的官方接口。应用窗口永远拿不到密钥，只显示 `sk-…f3a9` 这样的遮盖形式，也不会写入日志。
+- 在 Windows 上，停靠在任务栏的条形在被拖动之前，会通过 [Taskbar Widgets](https://github.com/Tsprnay/taskbar-widgets-protocol) 协议与其他小组件共用任务栏空间。为此它会把进程 ID、宽度和任务栏的剩余空间写入 `HKCU\Software\TaskbarWidgets\v1`，并用 UI Automation 测量任务栏，即使没有其他小组件也是如此。
 
 ### 自定义命令
 

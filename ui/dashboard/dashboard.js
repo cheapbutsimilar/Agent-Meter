@@ -457,7 +457,7 @@
     if (S.canDock !== false) {
       html += row(
         esc(tr('disp.dock')),
-        esc(s.mode === 'floating' ? tr('disp.dock.cardOnly') : tr('disp.dock.sub')),
+        esc(s.mode === 'floating' ? tr('disp.dock.cardOnly') : S.stripHidden ? tr(`disp.dock.${S.stripHidden}`) : tr('disp.dock.sub')),
         sw(`data-set="docked" ${s.mode === 'floating' ? 'disabled' : ''}`, s.docked !== false),
       );
     }
@@ -1300,6 +1300,10 @@
     if (ev.type === 'fx') {
       S.fx = ev.fx;
       if (!typing()) render();
+    }
+    if (ev.type === 'stripHidden') {
+      S.stripHidden = ev.why;
+      if (page === 'display' && !typing()) render();
     }
     if (ev.type === 'setup') {
       S.setup = ev.status;
