@@ -9,6 +9,7 @@ mod i18n;
 mod menu;
 mod setup;
 mod state;
+mod taskbar_slot;
 mod tray_icon;
 mod updater;
 mod widgetlog;
@@ -28,6 +29,8 @@ pub fn flush(app: &AppHandle) {
     let (tx, rx) = std::sync::mpsc::channel();
     st.send_usage(UsageCmd::Stop(tx));
     let _ = rx.recv_timeout(Duration::from_secs(2));
+    #[cfg(target_os = "windows")]
+    taskbar_slot::stop();
     st.save_settings();
 }
 
@@ -96,6 +99,8 @@ pub fn run() {
             // setup runs on the main thread, whose message loop the hook needs
             #[cfg(target_os = "windows")]
             windows::zorder::install(&handle);
+            #[cfg(target_os = "windows")]
+            taskbar_slot::spawn(handle.clone());
             updater::spawn(handle.clone());
             fx::spawn(handle.clone());
             workers::spawn_keeper(handle);
