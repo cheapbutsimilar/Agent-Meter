@@ -399,7 +399,7 @@ pub struct Fit {
 fn fit_window(w: &WindowReading, tokens: Option<f64>, minutes: Option<f64>) -> WindowFit {
     let by_tokens = tokens.and_then(|t| {
         let counted = w.window_tokens.filter(|c| *c >= MIN_WINDOW_TOKENS)?;
-        (w.used_percent >= MIN_WINDOW_PERCENT).then(|| t * w.used_percent / counted as f64)
+        (w.used_percent >= MIN_WINDOW_PERCENT).then_some(t * w.used_percent / counted as f64)
     });
     let by_time = minutes.and_then(|m| {
         let rate = w.rate_per_hour?;

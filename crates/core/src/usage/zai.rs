@@ -136,7 +136,7 @@ pub fn parse(json: &Value) -> Result<(Vec<UsageWindow>, Option<String>), String>
         let pct = l.get("percentage").and_then(|v| v.as_f64()).or_else(|| {
             let total = l.get("usage").and_then(|v| v.as_f64())?;
             let cur = l.get("currentValue").and_then(|v| v.as_f64())?;
-            (total > 0.0).then(|| cur / total * 100.0)
+            (total > 0.0).then_some(cur / total * 100.0)
         });
         let Some(used) = pct.and_then(|p| clamp_pct(round2(p))) else {
             continue;
