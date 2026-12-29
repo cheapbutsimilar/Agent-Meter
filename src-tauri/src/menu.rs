@@ -2,8 +2,9 @@
 
 use crate::apply::{toggle_mode, update_settings};
 use crate::state::{lock, AppState, UsageCmd};
+use crate::taskbar_slot::Hidden;
 use crate::tray_icon;
-use crate::windows::{open_dashboard, toggle_dashboard};
+use crate::windows::{open_dashboard, strip_hidden, toggle_dashboard};
 use agentmeter_core::settings::CAN_DOCK;
 use serde_json::json;
 use tauri::image::Image;
@@ -12,8 +13,10 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::{AppHandle, Manager, Wry};
 
 const TRAY_ID: &str = "agentmeter";
-/// What the tray menu was last built for (language, strip, docked, widget visible).
-static TRAY_SIG: std::sync::Mutex<Option<(bool, bool, bool, bool)>> = std::sync::Mutex::new(None);
+/// What the tray menu was last built for (language, strip, docked, widget visible, why the
+/// strip is hidden).
+type TraySig = (bool, bool, bool, bool, Option<Hidden>);
+static TRAY_SIG: std::sync::Mutex<Option<TraySig>> = std::sync::Mutex::new(None);
 
 fn item(app: &AppHandle, id: &str, label: &str) -> tauri::Result<MenuItem<Wry>> {
     MenuItem::with_id(app, id, label, true, None::<&str>)
@@ -67,14 +70,32 @@ pub fn tray_menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
             s.docked,
         )?);
     }
-    b.separator()
-        .item(&check(
+    b = b.separator().item(&check(
+        app,
+        "toggle:widgetVisible",
+        l("위젯 표시", "Show widget"),
+        s.widget_visible,
+    )?);
+    if let Some(why) = strip_hidden(&s) {
+        let label = match why {
+            Hidden::NoRoom => l(
+                "숨겨짐: 작업표시줄에 자리가 없어요",
+                "Hidden: no room on the taskbar",
+            ),
+            Hidden::ByUser => l(
+                "숨겨짐: 위젯 공통 설정에서 숨겼어요",
+                "Hidden in the shared widget settings",
+            ),
+        };
+        b = b.item(&MenuItem::with_id(
             app,
-            "toggle:widgetVisible",
-            l("위젯 표시", "Show widget"),
-            s.widget_visible,
-        )?)
-        .separator()
+            "strip-hidden",
+            label,
+            false,
+            None::<&str>,
+        )?);
+    }
+    b.separator()
         .item(&item(app, "refresh", l("지금 새로고침", "Refresh now"))?)
         .item(&item(app, "quit", l("종료", "Quit"))?)
         .build()
@@ -234,6 +255,7 @@ pub fn refresh_tray(app: &AppHandle) {
         s.is_strip(),
         s.docked,
         s.widget_visible,
+        strip_hidden(&s),
     );
     // (the lock is never held across set_menu: that waits for the main thread, which
     // may be in here too, coming from a menu click)

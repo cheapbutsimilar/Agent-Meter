@@ -194,6 +194,10 @@ already saved**.
 - The only network requests go to the endpoints in the table, the Claude login refresh (`platform.claude.com`),
   the exchange rate for KRW display (`open.er-api.com`, or `allratestoday.com` when that fails), and update checks (GitHub Releases).
 - MiniMax, Z.AI and DeepSeek API keys are kept in AgentMeter's settings file on this computer and are only sent to their official endpoints above. The app's windows never receive a key: they only see a masked form such as `sk-…f3a9`, and keys are never logged.
+- On Windows, a docked strip you haven't dragged shares the taskbar with other widgets through the
+  [Taskbar Widgets](https://github.com/Tsprnay/taskbar-widgets-protocol) protocol. It writes its process id and width, and the
+  free room on the taskbar, to `HKCU\Software\TaskbarWidgets\v1`, and measures the taskbar with UI Automation, even when
+  it is the only widget there.
 
 ### Custom command
 

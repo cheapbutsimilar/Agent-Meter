@@ -5,6 +5,26 @@
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Mutex;
 
+/// Why the docked strip isn't shown.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+pub enum Hidden {
+    /// The other widgets take all the room on the taskbar.
+    NoRoom,
+    /// Hidden by the user in the shared settings.
+    ByUser,
+}
+
+impl Hidden {
+    /// The name the UI knows it by.
+    pub fn key(self) -> &'static str {
+        match self {
+            Hidden::NoRoom => "noRoom",
+            Hidden::ByUser => "byUser",
+        }
+    }
+}
+
 /// Where the docked strip goes while the user has not placed it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
@@ -13,8 +33,16 @@ pub enum Spot {
     Default,
     /// Right edge, in physical screen px.
     RightEdge(i32),
-    /// No room left next to the others, or hidden by the user in the shared settings.
-    Hidden,
+    Hidden(Hidden),
+}
+
+impl Spot {
+    pub fn hidden(self) -> Option<Hidden> {
+        match self {
+            Spot::Hidden(why) => Some(why),
+            _ => None,
+        }
+    }
 }
 
 static SPOT: Mutex<Spot> = Mutex::new(Spot::Default);
@@ -34,20 +62,21 @@ pub use worker::{spawn, stop};
 
 #[cfg(target_os = "windows")]
 mod worker {
-    use super::{spot, Spot, SPOT, WIDTH};
+    use super::{spot, Hidden, Spot, SPOT, WIDTH};
+    use crate::menu::refresh_tray;
     use crate::state::{lock, AppState};
-    use crate::windows::{ensure_shown, layout_widget, WIDGET};
+    use crate::windows::{ensure_shown, layout_widget, DASHBOARD, WIDGET};
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::mpsc::{channel, Receiver, Sender};
     use std::sync::Mutex;
     use std::time::{Duration, Instant};
     use taskbar_widgets::{layout::MAX_WIDTH, Layout, Measurer, Place, Slot, Taskbar, Widget};
-    use tauri::{AppHandle, Manager};
+    use tauri::{AppHandle, Emitter, Manager};
 
     const ID: &str = "cheapbutsimilar.agent-meter";
-    /// The tray moves without notice, so look again this often.
+    /// The app buttons change without notice, so look again this often.
     const REFRESH: Duration = Duration::from_secs(1);
-    /// How soon a new strip width or quitting is noticed.
+    /// How soon a new strip width, a moved tray, another DPI or quitting is noticed.
     const TICK: Duration = Duration::from_millis(200);
 
     static STOP: AtomicBool = AtomicBool::new(false);
@@ -97,6 +126,7 @@ mod worker {
             };
             // the strip has one width, it can't be squeezed
             let _ = widget.set_width(monitor, width, width);
+            let edge = (bar.dpi(), bar.tray_left());
             let snapshot = widget.snapshot();
             let layout = snapshot.layout(monitor);
             let mut tray = bar.tray_left();
@@ -115,6 +145,7 @@ mod worker {
             while !widget.wait(&snapshot, TICK)
                 && since.elapsed() < REFRESH
                 && WIDTH.load(Ordering::Relaxed) == width
+                && (bar.dpi(), bar.tray_left()) == edge
                 && !STOP.load(Ordering::Relaxed)
             {}
         }
@@ -138,7 +169,8 @@ mod worker {
         }
         match layout.place(ID) {
             Place::Unknown => Spot::Default,
-            Place::Hidden => Spot::Hidden,
+            Place::Hidden if listed => Spot::Hidden(Hidden::NoRoom),
+            Place::Hidden => Spot::Hidden(Hidden::ByUser),
             Place::At(slot) => Spot::RightEdge(right(&slot)),
         }
     }
@@ -150,17 +182,26 @@ mod worker {
         }
         *lock(&SPOT) = to;
         layout_widget(app, None);
-        if was == Spot::Hidden {
+        if was.hidden().is_some() && to.hidden().is_none() {
             if let Some(win) = app.get_webview_window(WIDGET) {
                 ensure_shown(&win);
             }
+        }
+        if was.hidden() != to.hidden() {
+            refresh_tray(app);
+            let why = to.hidden().map(Hidden::key);
+            let _ = app.emit_to(
+                DASHBOARD,
+                "event",
+                serde_json::json!({ "type": "stripHidden", "why": why }),
+            );
         }
     }
 }
 
 #[cfg(all(test, target_os = "windows"))]
 mod tests {
-    use super::{worker::choose, Spot};
+    use super::{worker::choose, Hidden, Spot};
     use taskbar_widgets::{Layout, Slot};
 
     const ME: &str = "cheapbutsimilar.agent-meter";
@@ -199,12 +240,15 @@ mod tests {
         let slots = [("other.widget", 4), (ME, 208)];
         assert_eq!(at(&layout(&both, Some(&slots))), Spot::RightEdge(792));
         // no room for it
-        assert_eq!(at(&layout(&both, Some(&slots[..1]))), Spot::Hidden);
+        assert_eq!(
+            at(&layout(&both, Some(&slots[..1]))),
+            Spot::Hidden(Hidden::NoRoom)
+        );
         // hidden by the user: not among the live ones
         assert_eq!(
             at(&layout(&["other.widget"], Some(&slots[..1]))),
-            Spot::Hidden
+            Spot::Hidden(Hidden::ByUser)
         );
-        assert_eq!(at(&layout(&[], Some(&[]))), Spot::Hidden);
+        assert_eq!(at(&layout(&[], Some(&[]))), Spot::Hidden(Hidden::ByUser));
     }
 }

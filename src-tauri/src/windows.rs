@@ -1,7 +1,7 @@
 //! The widget (taskbar-docked or floating) and the dashboard window.
 
 use crate::state::{lock, AppState};
-use crate::taskbar_slot::{self, Spot};
+use crate::taskbar_slot::{self, Hidden, Spot};
 use crate::widgetlog;
 use agentmeter_core::settings::Settings;
 use tauri::{
@@ -199,7 +199,7 @@ pub fn layout_widget(app: &AppHandle, content: Option<(f64, f64)>) {
     }
     let _ = win.set_always_on_top(s.always_on_top || s.is_docked());
     #[cfg(target_os = "windows")]
-    if no_room(&s) {
+    if strip_hidden(&s).is_some() {
         if let Ok(hwnd) = win.hwnd() {
             zorder::hide_on_main(hwnd.0 as isize);
         }
@@ -378,10 +378,13 @@ pub fn ensure_shown(win: &WebviewWindow) {
     let _ = win;
 }
 
-/// Whether the docked strip has to stay hidden for now: no room next to the other taskbar
-/// widgets (see [`taskbar_slot`]).
-pub fn no_room(s: &Settings) -> bool {
-    s.is_docked() && s.taskbar_offset.is_none() && taskbar_slot::spot() == Spot::Hidden
+/// Why the docked strip has to stay hidden for now, if it does (see [`taskbar_slot`]).
+pub fn strip_hidden(s: &Settings) -> Option<Hidden> {
+    if s.is_docked() && s.taskbar_offset.is_none() {
+        taskbar_slot::spot().hidden()
+    } else {
+        None
+    }
 }
 
 /// Whether the widget is minimized (its position is meaningless then).
@@ -425,6 +428,10 @@ pub fn describe(app: &AppHandle, win: &WebviewWindow) -> String {
         band.h,
         desktop_scale(app),
     );
+    #[cfg(target_os = "windows")]
+    if s.is_docked() {
+        line.push_str(&format!(" spot={:?}", taskbar_slot::spot()));
+    }
     #[cfg(target_os = "windows")]
     if let Ok(hwnd) = win.hwnd() {
         line.push(' ');

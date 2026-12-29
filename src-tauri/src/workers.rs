@@ -7,7 +7,7 @@ use crate::state::{lock, AlertMemo, AppState, UsageCmd};
 use crate::widgetlog;
 use crate::windows::{
     describe, ensure_shown, is_minimized, keep_on_top, layout_widget, misplaced, monitor_rects,
-    no_room, screen_geometry, widget_rect, Rect, WIDGET,
+    screen_geometry, strip_hidden, widget_rect, Rect, WIDGET,
 };
 use agentmeter_core::time::now_ms;
 use agentmeter_core::usage::{Env, Snapshot, UsageService};
@@ -340,7 +340,7 @@ pub fn spawn_keeper(app: AppHandle) {
             if !s.widget_visible || lock(&st.drag).is_some() {
                 continue;
             }
-            if !no_room(&s) {
+            if strip_hidden(&s).is_none() {
                 ensure_shown(&win);
             }
 
