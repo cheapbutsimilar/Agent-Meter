@@ -84,16 +84,21 @@
 
   /** A little speech bubble when an agent's tightest shown limit is nearly out (≤ 5% left)
    * or gone (0%). Windows without a reading or already reset don't count.
+   * A sample with no reading at all says nothing about the limit: the warning stays as it
+   * was, so the same low limit coming back is not a new crossing (and not a new sound).
    * The bubble shows once per crossing for MEME_MS, fading in and out; re-renders in between
    * pick the animation up where it is (negative delay), so it never restarts or flickers. */
   const MEME_MS = 5000;
   const memeSeen = {}; // provider id -> { level: 'hot' | 'done', at }
   let memeNew = 0; // bubbles that started since the last takeMemeEvents()
 
+  /** 'hot' | 'done', '' when there is enough left, null when there is no reading. */
   function memeLevel(ws) {
+    const read = ws.filter((w) => Number.isFinite(w.usedPercent));
+    if (!read.length) return null;
     let least = null;
-    for (const w of ws) {
-      if (w.stale || typeof w.usedPercent !== 'number' || !Number.isFinite(w.usedPercent)) continue;
+    for (const w of read) {
+      if (w.stale) continue;
       const left = Math.max(0, 100 - w.usedPercent);
       if (least === null || left < least) least = left;
     }
@@ -108,7 +113,7 @@
     const level = memeLevel(ws);
     const seen = memeSeen[p.id];
     if (!level) {
-      delete memeSeen[p.id];
+      if (level !== null) delete memeSeen[p.id];
       return '';
     }
     if (!seen || seen.level !== level) {
@@ -259,9 +264,9 @@
     }
     // a limit at 0%: always the chaos encounter, once per drop
     for (const p of list) {
-      const done = memeLevel(U.visibleWindows(p, settings, settings.floating)) === 'done';
-      if (!done) {
-        delete chaosSeen[p.id];
+      const level = memeLevel(U.visibleWindows(p, settings, settings.floating));
+      if (level !== 'done') {
+        if (level !== null) delete chaosSeen[p.id];
       } else if (!chaosSeen[p.id] && !moodFx.chaos) {
         chaosSeen[p.id] = true;
         // the 0% bubble waits its turn: it starts over once the quip is done, so it gets

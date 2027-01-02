@@ -36,9 +36,10 @@
       taskbarHeight: (s.mode === 'floating' || docked(s) ? taskbarHeight : Number(s.stripHeight) || 40) / scale,
       docked: docked(s),
     });
-    // a new meme bubble (Korean UI): one short sound, and a re-render once it has faded out
+    // a new meme bubble (Korean UI): one short sound (with notifications on), and a
+    // re-render once it has faded out
     if (R.takeMemeEvents()) {
-      api.memeSound().catch(() => {});
+      if (s.notifications) api.memeSound().catch(() => {});
       clearTimeout(memeTimer);
       memeTimer = setTimeout(render, R.MEME_MS + 100);
     }

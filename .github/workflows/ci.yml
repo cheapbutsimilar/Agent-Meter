@@ -25,6 +25,8 @@ jobs:
         run: node --test scripts/render-balance.test.js
       - name: Widget renderer (mood preview reaches the widget)
         run: node --test scripts/render-fx-preview.test.js
+      - name: Widget window (low-quota bubble and its sound)
+        run: node --test scripts/widget-meme.test.js
       - name: UI tells scan (unvibe gate)
         run: node --test scripts/scan-ui.test.js && node scripts/scan-ui.js
 

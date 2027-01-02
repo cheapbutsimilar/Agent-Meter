@@ -9,6 +9,7 @@ use agentmeter_core::usage::{Env, NoHttp, ProviderSnapshot, UsageService};
 use serde_json::{json, Value};
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicI64, Ordering::SeqCst};
 use std::sync::{Arc, Mutex};
 
 const TIMEOUT: &str = "Antigravity 한도 조회 시간 초과. CLI에서 로그인 상태를 확인하세요";
@@ -22,6 +23,9 @@ struct State {
     answers: VecDeque<Result<Snapshot, String>>,
     collects: usize,
     searches: usize,
+    /// The time, and how long a collection takes on it.
+    clock: Arc<AtomicI64>,
+    takes: i64,
 }
 
 #[derive(Clone, Default)]
@@ -53,6 +57,7 @@ impl Cli for Script {
     fn collect(&self, _exe: &Path, _home: &Path) -> Result<Snapshot, String> {
         let mut st = self.state();
         st.collects += 1;
+        st.clock.fetch_add(st.takes, SeqCst);
         st.answers.pop_front().unwrap_or(Err(TIMEOUT.into()))
     }
 }
@@ -169,6 +174,53 @@ fn the_last_reading_stays_while_collections_fail_or_do_not_run() {
         vec![("5h".to_string(), 10), ("7d".to_string(), 30)]
     );
     assert_eq!(p.api_error, None);
+}
+
+/// agy.exe takes seconds to answer and stamps its reading when it does. The snapshot of that
+/// very round has to hold the reading: without it the widget saw the limit vanish and come
+/// back with every collection, and warned (with a sound) each time.
+#[test]
+fn a_reading_is_in_the_snapshot_of_the_round_that_took_it() {
+    const TAKES: i64 = 10_000;
+    let dir = tempfile::tempdir().unwrap();
+    let cli = Script::found(&fake_exe(dir.path()));
+    let s = settings(json!({}));
+    let mut svc = service(dir.path(), None, &cli);
+    let t0 = now_ms();
+    let clock = Arc::new(AtomicI64::new(t0));
+    {
+        let mut st = cli.state();
+        st.clock = clock.clone();
+        st.takes = TAKES;
+    }
+    let time = clock.clone();
+    svc.set_clock(Box::new(move || time.load(SeqCst)));
+
+    // two collections in a row with 3% left, and the log polls (every 15 s) between them
+    let mut captures = vec![];
+    while captures.len() < 2 {
+        let start = clock.load(SeqCst);
+        let mut low = reading(start + TAKES);
+        low.buckets[0].remaining_fraction = 0.03;
+        cli.state().answers = VecDeque::from([Ok(low)]);
+        let before = cli.state().collects;
+        let snap = svc.refresh(&s, false, start).snapshot;
+        let p = snap.providers.iter().find(|p| p.id == "antigravity");
+        let p = p.unwrap();
+        let at = (start - t0) / 1000;
+        assert_eq!(
+            used(p),
+            vec![("5h".to_string(), 97), ("7d".to_string(), 30)],
+            "{at} s"
+        );
+        if cli.state().collects > before {
+            captures.push(start + TAKES);
+            assert_eq!(p.limits_at, Some(start + TAKES));
+            assert_eq!(snap.at, start + TAKES, "as of the end of the round");
+        }
+        clock.fetch_add(15_000, SeqCst);
+    }
+    assert!(captures[1] - captures[0] >= 3 * MIN);
 }
 
 #[test]
