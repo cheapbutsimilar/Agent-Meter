@@ -14,7 +14,7 @@ pub mod qwen;
 pub mod zai;
 
 use crate::settings::Settings;
-use crate::time::DAY;
+use crate::time::{now_ms, DAY};
 use common::*;
 use files::{Cursor, FileCursors};
 use ledger::{HistoryDay, Ledger, LedgerData, LedgerTotals, TokenStats};
@@ -114,6 +114,8 @@ pub struct UsageService {
     lookback_days: i64,
     env: Env,
     http: Box<dyn Http>,
+    /// The time once a round's polls are done (scripted in tests).
+    clock: Box<dyn Fn() -> i64 + Send>,
     last_save: i64,
     /// When the cache file that `load` read was written (None: nothing usable was read).
     cache_saved_at: Option<i64>,
@@ -157,6 +159,7 @@ impl UsageService {
             lookback_days,
             env,
             http,
+            clock: Box::new(now_ms),
             last_save: 0,
             cache_saved_at: None,
             has_events: true,
@@ -312,6 +315,9 @@ impl UsageService {
                 }
             }
         }
+        // Polls take time (Antigravity's CLI up to 35 s) and stamp what they read when they
+        // read it: a snapshot as of the round's start would be older than its own readings.
+        let now = now.max((self.clock)());
         self.ledger.prune(now);
         self.cursors.prune(now, self.lookback_days * DAY * 2);
         let new_tokens = self.ledger.take_pending();
@@ -454,6 +460,11 @@ impl UsageService {
         if let Some(p) = self.providers.iter_mut().find(|p| p.id() == provider.id()) {
             *p = provider;
         }
+    }
+
+    /// Test / debug access: a scripted clock, for polls that take time.
+    pub fn set_clock(&mut self, clock: Box<dyn Fn() -> i64 + Send>) {
+        self.clock = clock;
     }
 
     /// Test / debug access.
